@@ -7,10 +7,10 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from odbcffi.odbc.connection_handle import ConnectionHandle
+from odbcffi.odbc.connection import Connection
 from odbcffi.odbc.driver_manager import DriverManager
-from odbcffi.odbc.environment_handle import EnvironmentHandle
-from odbcffi.odbc.statement_handle import StatementHandle
+from odbcffi.odbc.environment import Environment
+from odbcffi.odbc.statement import Statement
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -200,86 +200,75 @@ def driver_manager() -> DriverManager:
     return DriverManager.autoload()
 
 
-@pytest.fixture
-def unixodbc_driver_manager() -> DriverManager:
-    dm = DriverManager(driver_manager_lib_name="libodbc.so.2")
-    assert dm.is_unixodbc, f"Expected unixODBC, got {dm.driver_manager_type} ({dm.driver_manager_lib_name})"
-    return dm
-
-
 @pytest.fixture(scope="session")
-def environment_handle(driver_manager: DriverManager) -> Generator[EnvironmentHandle]:
-    """An environment handle fixture, with the "session" pytest scope.
+def environment(driver_manager: DriverManager) -> Generator[Environment]:
+    """An Environment fixture, with the "session" pytest scope.
 
     Useful for making tests which do not mutate the environment state faster.
     """
-    with EnvironmentHandle(driver_manager=driver_manager) as henv:
+    with Environment(driver_manager=driver_manager) as henv:
         yield henv
 
 
 @pytest.fixture
-def isolated_environment_handle(driver_manager: DriverManager) -> Generator[EnvironmentHandle]:
-    """An environment handle fixture, with the default "function" pytest scope.
+def isolated_environment(driver_manager: DriverManager) -> Generator[Environment]:
+    """An Environment fixture, with the default "function" pytest scope.
 
     Useful for tests which need to mutate the environment state.
     """
-    with EnvironmentHandle(driver_manager=driver_manager) as henv:
+    with Environment(driver_manager=driver_manager) as henv:
         yield henv
 
 
 @pytest.fixture(scope="session")
-def connection_handle(
-    environment_handle: EnvironmentHandle,
-) -> Generator[ConnectionHandle]:
-    """A connection handle fixture, with the "session" pytest scope.
+def connection(
+    environment: Environment,
+) -> Generator[Connection]:
+    """A Connection fixture, with the "session" pytest scope.
 
     Useful for making tests which do not need to mutate the connection faster.
     """
-    with ConnectionHandle(environment_handle=environment_handle) as hdbc:
+    with Connection(environment=environment) as hdbc:
         yield hdbc
 
 
 @pytest.fixture
-def isolated_connection_handle(
-    environment_handle: EnvironmentHandle,
-) -> Generator[ConnectionHandle]:
-    """A connection handle fixture with the default "function" pytest scope.
+def isolated_connection(
+    environment: Environment,
+) -> Generator[Connection]:
+    """A Connection fixture with the default "function" pytest scope.
 
     Useful for tests which need to mutate the connection state.
     """
-    with ConnectionHandle(environment_handle=environment_handle) as hdbc:
+    with Connection(environment=environment) as hdbc:
         yield hdbc
 
 
 @pytest.fixture(scope="session")
-def open_connection_handle(
-    environment_handle: EnvironmentHandle, connection_string: str
-) -> Generator[ConnectionHandle]:
-    """A connection handle that has already opened a connection, with the "session" pytest scope.
+def open_connection(environment: Environment, connection_string: str) -> Generator[Connection]:
+    """A Connection that has already opened a connection, with the "session" pytest scope.
 
     Useful for making tests which do not mutate the connection state faster.
     """
-    with ConnectionHandle(environment_handle=environment_handle) as hdbc:
+    with Connection(environment=environment) as hdbc:
         hdbc.open(connection_string=connection_string)
         yield hdbc
 
 
 @pytest.fixture
-def isolated_open_connection_handle(
-    isolated_environment_handle: EnvironmentHandle, connection_string: str
-) -> Generator[ConnectionHandle]:
-    """A connection handle that has already opened a connection, with the default "function" pytest scope.
+def isolated_open_connection(isolated_environment: Environment, connection_string: str) -> Generator[Connection]:
+    """A Connection that has already opened a connection, with the default "function" pytest scope.
 
     Useful for tests which need to mutate the connection state.
     """
-    with ConnectionHandle(environment_handle=isolated_environment_handle) as hdbc:
+    with Connection(environment=isolated_environment) as hdbc:
         hdbc.open(connection_string=connection_string)
         yield hdbc
 
 
 @pytest.fixture
-def statement_handle(open_connection_handle: ConnectionHandle) -> Generator[StatementHandle]:
-    """A statement handle bound to an open connection."""
+def statement(open_connection: Connection) -> Generator[Statement]:
+    """A Statement bound to an open connection."""
 
-    with StatementHandle(connection_handle=open_connection_handle) as hstmt:
+    with Statement(connection=open_connection) as hstmt:
         yield hstmt

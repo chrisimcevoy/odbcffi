@@ -21,10 +21,10 @@ if TYPE_CHECKING:
 
     from typing_extensions import Self
 
-    from .connection_handle import ConnectionHandle
-    from .environment_handle import EnvironmentHandle
-    from .handle import Handle
-    from .statement_handle import StatementHandle
+    from .base import Handle
+    from .connection import Connection
+    from .environment import Environment
+    from .statement import Statement
 
 __all__ = ["DriverManager"]
 
@@ -757,39 +757,39 @@ class DriverManager:
     def sql_alloc_handle(
         self,
         handle: Handle,
-        parent_handle: Handle | None,
+        parent: Handle | None,
     ) -> Any:
         """Allocate an environment, connection, statement, or descriptor handle.
 
-        Environment handles do not have a parent as they are uppermost in the ODBC handle hierarchy.
+        Environments do not have a parent as they are uppermost in the ODBC handle hierarchy.
 
         All other handle types have a "parent" handle which must be allocated in advance, and passed to this function
         when the child is being allocated.
 
         :param handle: The handle to allocate.
-        :param parent_handle: The parent handle, if applicable.
+        :param parent: The parent, if applicable.
         :return: The allocated handle.
         """
         output_handle_ptr = self._ffi.new("SQLHANDLE *")
         rc = self._lib.SQLAllocHandle(
             int(handle.handle_type),
-            parent_handle.handle if parent_handle is not None else self._ffi.NULL,
+            parent.handle if parent is not None else self._ffi.NULL,
             output_handle_ptr,
         )
         self._raise_for_fatal_return_code(
             return_code=rc,
             what="SQLAllocHandle",
-            handle=parent_handle,
+            handle=parent,
         )
         return output_handle_ptr[0]
 
-    def sql_close_cursor(self, statement_handle: StatementHandle) -> None:
+    def sql_close_cursor(self, statement: Statement) -> None:
         """Close a cursor that has been opened on a statement and discard pending results.
 
         SQLCloseCursor is the ODBC 3.x successor to calling SQLFreeStmt with SQL_CLOSE.
 
         Both achieve the same result on the happy path, specifically closing the active cursor associated with the
-        statement handle and discarding any results.
+        statement and discarding any results.
 
         The difference is that, unlike the SQLFreeStmt approach, SQLCloseCursor returns SQL_ERROR (that is to say,
         raises ODBCError in Python) if no active cursor exists.
@@ -801,10 +801,10 @@ class DriverManager:
         If the SQL statement being executed is unknown to the programmer, it may be preferable to call SQLFreeStmt with
         SQL_CLOSE.
 
-        :param statement_handle: The statement handle.
+        :param statement: The statement.
         :raises ODBCError: An error occurred.
         """
-        rc = self._lib.SQLCloseCursor(statement_handle.handle)
+        rc = self._lib.SQLCloseCursor(statement.handle)
 
         # Possible return codes:
         # - SQL_SUCCESS
@@ -812,10 +812,10 @@ class DriverManager:
         # - SQL_ERROR
         # - SQL_INVALID_HANDLE
 
-        rc_enum = self._raise_for_fatal_return_code(return_code=rc, what="SQLCloseCursor", handle=statement_handle)
+        rc_enum = self._raise_for_fatal_return_code(return_code=rc, what="SQLCloseCursor", handle=statement)
 
         if rc_enum == SQLReturn.SQL_SUCCESS_WITH_INFO:
-            diagnostics = self.sql_get_diag_rec_w(statement_handle)
+            diagnostics = self.sql_get_diag_rec_w(statement)
             for sql_state, native_error, message in diagnostics:
                 logger.warning(
                     "SQLCloseCursor returned SQL_SUCCESS_WITH_INFO: [%s] [%s] %s",
@@ -824,14 +824,14 @@ class DriverManager:
                     message,
                 )
 
-    def sql_describe_col_w(self, statement_handle: StatementHandle, column_number: int) -> ColumnDescription:
+    def sql_describe_col_w(self, statement: Statement, column_number: int) -> ColumnDescription:
         """Return the result descriptor for one column in the result set.
 
         A result descriptor contains the column name, type, column size, decimal digits, and nullability of the column.
 
         This information also is available in the fields of the IRD.
 
-        :param statement_handle: The statement handle.
+        :param statement: The statement.
         :param column_number: Column number of result data, ordered sequentially in increasing column order, starting at
             1. The ColumnNumber argument can also be set to 0 to describe the bookmark column.
         :return: A ColumnDescription object describing the column name, type, column size, decimal digits, and
@@ -846,7 +846,7 @@ class DriverManager:
 
         while True:
             rc = self._lib.SQLDescribeColW(
-                statement_handle.handle,
+                statement.handle,
                 column_number,
                 column_name,
                 len(column_name),
@@ -860,13 +860,13 @@ class DriverManager:
             rc_enum = self._raise_for_fatal_return_code(
                 return_code=rc,
                 what="SQLDescribeColW",
-                handle=statement_handle,
+                handle=statement,
             )
 
             column_name_len = name_length_ptr[0]
 
             if rc_enum == SQLReturn.SQL_SUCCESS_WITH_INFO:
-                diagnostics = self.sql_get_diag_rec_w(handle=statement_handle)
+                diagnostics = self.sql_get_diag_rec_w(handle=statement)
 
                 if any(sql_state == "01004" for sql_state, native_error, message in diagnostics):
                     column_name = self._ffi.new("SQLWCHAR[]", column_name_len + 1)
@@ -892,21 +892,21 @@ class DriverManager:
             nullable=nullable_ptr[0],
         )
 
-    def sql_disconnect(self, connection_handle: ConnectionHandle) -> None:
-        """Close the connection associated with a specific connection handle.
+    def sql_disconnect(self, connection: Connection) -> None:
+        """Close a Connection.
 
-        :param connection_handle: The connection handle to close the connection for.
+        :param connection: The Connection to close.
         """
-        rc = self._lib.SQLDisconnect(connection_handle.handle)
+        rc = self._lib.SQLDisconnect(connection.handle)
         self._raise_for_fatal_return_code(
             return_code=rc,
             what="SQLDisconnect",
-            handle=connection_handle,
+            handle=connection,
         )
 
     def sql_driver_connect_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         connection_str: str,
     ) -> None:
         """Connect to a database using a connection string.
@@ -915,13 +915,13 @@ class DriverManager:
         information than the three arguments in SQLConnect, dialog boxes to prompt the user for all connection
         information, and data sources that are not defined in the system information.
 
-        :param connection_handle:
+        :param connection:
         :param connection_str: An ODBC connection string. For syntax details, see https://learn.microsoft.com/en-
             us/sql/odbc/reference/syntax/sqldriverconnect-function#comments
         """
         connection_str_buffer = self._encode_sqlwchar_buffer(connection_str)
         rc = self._lib.SQLDriverConnectW(
-            connection_handle.handle,
+            connection.handle,
             self._ffi.NULL,  # WindowHandle
             connection_str_buffer,
             SQL_NTS,  # StringLength1: null-terminated
@@ -933,15 +933,15 @@ class DriverManager:
         self._raise_for_fatal_return_code(
             return_code=rc,
             what="SQLDriverConnectW",
-            handle=connection_handle,
+            handle=connection,
         )
 
-    def sql_drivers_w(self, environment_handle: EnvironmentHandle) -> list[DriverInfo]:
+    def sql_drivers_w(self, environment: Environment) -> list[DriverInfo]:
         """SQLDrivers lists driver descriptions and driver attribute keywords.
 
         This function is implemented only by the Driver Manager.
 
-        :param environment_handle: The environment handle.
+        :param environment: The environment.
         :return: A list of ``DriverInfo`` objects representing the driver descriptions and attributes reported by the
             driver manager.
         """
@@ -957,7 +957,7 @@ class DriverManager:
             attributes_length_ptr = self._ffi.new("SQLSMALLINT *")
 
             rc = self._lib.SQLDriversW(
-                environment_handle.handle,  # EnvironmentHandle
+                environment.handle,  # EnvironmentHandle
                 int(fetch_direction),  # Direction
                 driver_description,
                 len(driver_description),  # BufferLength1
@@ -973,7 +973,7 @@ class DriverManager:
             rc_enum = self._raise_for_fatal_return_code(
                 return_code=rc,
                 what="SQLDriversW",
-                handle=environment_handle,
+                handle=environment,
             )
 
             if rc_enum == SQLReturn.SQL_NO_DATA:
@@ -981,7 +981,7 @@ class DriverManager:
                 break
 
             if rc_enum == SQLReturn.SQL_SUCCESS_WITH_INFO:
-                diagnostics = self.sql_get_diag_rec_w(handle=environment_handle)
+                diagnostics = self.sql_get_diag_rec_w(handle=environment)
 
                 if any(sql_state == "01004" for sql_state, native_error, message in diagnostics):
                     # Data has been truncated due to insufficient buffer length.
@@ -1045,15 +1045,13 @@ class DriverManager:
 
         return driver_infos
 
-    def sql_end_tran(
-        self, handle: ConnectionHandle | EnvironmentHandle, completion_type: TransactionCompletionType
-    ) -> None:
+    def sql_end_tran(self, handle: Connection | Environment, completion_type: TransactionCompletionType) -> None:
         """Request a commit or rollback operation for all active operations associated with a connection.
 
         SQLEndTran Can also request that a commit or rollback operation be performed for all active connections
         associated with an environment. Connections that are not in a connected state do not affect the transaction.
 
-        :param handle: The connection or environment handle.
+        :param handle: The connection or environment.
         :param completion_type: The type of completion to request; either a commit or a rollback.
         :raises ODBCError: The request was not successful.
         """
@@ -1094,7 +1092,7 @@ class DriverManager:
 
     # TODO: Should this return something to indicate that a result set is available?
     #  Would it be a bool, or something more nuanced to distinguish SQL_SUCCESS from SQL_PARAM_DATA_AVAILABLE?
-    def sql_exec_direct_w(self, statement_handle: StatementHandle, statement_text: str) -> None:
+    def sql_exec_direct_w(self, statement: Statement, statement_text: str) -> None:
         """Execute a preparable statement.
 
         SQLExecDirect is the fastest way to submit a SQL statement for one-time execution.
@@ -1103,19 +1101,19 @@ class DriverManager:
 
         SQLExecDirect uses the current values of any parameters if they exist in the statement.
 
-        :param statement_handle: The statement handle.
+        :param statement: The statement.
         :param statement_text: SQL Statement to be executed.
         :raises ODBCError: SQL statement execution failed.
         """
         buffer = self._encode_sqlwchar_buffer(statement_text)
 
         rc = self._lib.SQLExecDirectW(
-            statement_handle.handle,
+            statement.handle,
             buffer,
             len(buffer),
         )
 
-        return_code = self._raise_for_fatal_return_code(return_code=rc, what="SQLExecDirectW", handle=statement_handle)
+        return_code = self._raise_for_fatal_return_code(return_code=rc, what="SQLExecDirectW", handle=statement)
 
         if return_code == SQLReturn.SQL_SUCCESS:
             return
@@ -1134,7 +1132,7 @@ class DriverManager:
             #  - The statement text contained a `revoke` statement but the user did not have the specified privelege.
             #  - Invalid date/time/timestamp formats.
             #  - A positioned update or delete statement and either more or less than 1 row was affected.
-            diagnostics = self.sql_get_diag_rec_w(handle=statement_handle)
+            diagnostics = self.sql_get_diag_rec_w(handle=statement)
             if diagnostics:
                 for sql_state, native_error, message in diagnostics:
                     logger.warning(
@@ -1164,7 +1162,7 @@ class DriverManager:
                 "SQLExecDirectW returned SQL_STILL_EXECUTING, but SQLCompleteAsync is not implemented."
             )
 
-    def sql_fetch(self, statement_handle: StatementHandle) -> bool:
+    def sql_fetch(self, statement: Statement) -> bool:
         """Fetch the next rowset of data from the result set, and write data for any bound columns.
 
         This method should only be called after a call that creates a result set and before the cursor over that result
@@ -1175,15 +1173,15 @@ class DriverManager:
 
         Calls to SQLFetch can be mixed with calls to SQLFetchScroll but cannot be mixed with calls to SQLExtendedFetch.
 
-        :param statement_handle: The statement handle.
+        :param statement: The statement.
         :return: True if the next rowset was fetched from the result set; False if there are no more rowsets to fetch.
         """
-        rc = self._lib.SQLFetch(statement_handle.handle)
+        rc = self._lib.SQLFetch(statement.handle)
 
         rc_enum = self._raise_for_fatal_return_code(
             return_code=rc,
             what="SQLFetch",
-            handle=statement_handle,
+            handle=statement,
         )
 
         # TODO: Handle return codes
@@ -1224,27 +1222,27 @@ class DriverManager:
     @overload
     def sql_get_connect_attr_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         attribute: Literal[ConnectionAttribute.SQL_ATTR_ACCESS_MODE],
     ) -> SQLAttrAccessMode: ...
 
     @overload
     def sql_get_connect_attr_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         attribute: Literal[ConnectionAttribute.SQL_ATTR_AUTOCOMMIT],
     ) -> SQLAttrAutocommit: ...
 
     @overload
     def sql_get_connect_attr_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         attribute: Literal[ConnectionAttribute.SQL_ATTR_TRACE],
     ) -> SQLAttrTrace: ...
 
     def sql_get_connect_attr_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         attribute: ConnectionAttribute,
     ) -> Any:
         """Get the value of a connection attribute.
@@ -1252,7 +1250,7 @@ class DriverManager:
         This method calls SQLGetConnectAttrW in the driver manager, which returns the current setting of a connection
         attribute.
 
-        :param connection_handle: The connection handle (HDBC).
+        :param connection: The Connection.
         :param attribute: The attribute to retrieve the value of.
         :return: The value of the connection attribute.
         """
@@ -1265,7 +1263,7 @@ class DriverManager:
         string_length_ptr = self._ffi.new("SQLINTEGER *")
 
         rc = self._lib.SQLGetConnectAttrW(
-            self._ffi.cast("SQLHDBC", connection_handle.handle),
+            self._ffi.cast("SQLHDBC", connection.handle),
             int(attribute),
             value,
             self._ffi.sizeof("SQLINTEGER"),
@@ -1274,7 +1272,7 @@ class DriverManager:
         self._raise_for_fatal_return_code(
             return_code=rc,
             what="SQLGetConnectAttrW",
-            handle=connection_handle,
+            handle=connection,
         )
         ret: int = value[0]
         if attribute == ConnectionAttribute.SQL_ATTR_ACCESS_MODE:
@@ -1286,7 +1284,7 @@ class DriverManager:
         raise RuntimeError(f"Unsupported connection attribute: {attribute}")
 
     # TODO: overloads indicating return types based on target_type?
-    def sql_get_data(self, statement_handle: StatementHandle, col_or_param_num: int, target_type: CDataType) -> Any:
+    def sql_get_data(self, statement: Statement, col_or_param_num: int, target_type: CDataType) -> Any:
         """Retrieve data for a single column in the result set.
 
         SQLGetData can be called only after one or more rows have been fetched from the result set by SQLFetch,
@@ -1297,7 +1295,7 @@ class DriverManager:
         Can retrieve data for a single parameter after SQLParamData returns SQL_PARAM_DATA_AVAILABLE. It can be called
         multiple times to retrieve variable-length data in parts.
 
-        :param statement_handle: The statement handle.
+        :param statement: The statement.
         :param col_or_param_num: For retrieving column data, it is the number of the column for which to return data.
             Result set columns are numbered in increasing column order starting at 1. The bookmark column is column
             number 0; this can be specified only if bookmarks are enabled. For retrieving parameter data, it is the
@@ -1335,7 +1333,7 @@ class DriverManager:
 
         while True:
             rc = self._lib.SQLGetData(
-                statement_handle.handle,
+                statement.handle,
                 col_or_param_num,
                 int(target_type),
                 target_value_ptr,
@@ -1346,14 +1344,14 @@ class DriverManager:
             return_code = self._raise_for_fatal_return_code(
                 return_code=rc,
                 what="SQLGetData",
-                handle=statement_handle,
+                handle=statement,
             )
 
             # References:
             # https://learn.microsoft.com/en-us/sql/odbc/reference/develop-app/getting-long-data
             # https://learn.microsoft.com/en-us/sql/odbc/reference/syntax/sqlgetdata-function#retrieving-variable-length-data-in-parts
             if return_code == SQLReturn.SQL_SUCCESS_WITH_INFO:
-                diagnostics = self.sql_get_diag_rec_w(handle=statement_handle)
+                diagnostics = self.sql_get_diag_rec_w(handle=statement)
 
                 if any(sql_state == "01004" for sql_state, native_error, message in diagnostics):
                     raise NotImplementedError("Truncation in SQLGetData")
@@ -1402,7 +1400,7 @@ class DriverManager:
         error code, and the diagnostic message text.
 
         :param handle: A handle for the diagnostic data structure, of the type indicated by HandleType. If HandleType is
-            SQL_HANDLE_ENV, Handle can be either a shared or an unshared environment handle.
+            SQL_HANDLE_ENV, Handle can be either a shared or an unshared environment.
         :return: A list of 3-tuples where each tuple contains (i) a five-character SQLSTATE code for the diagnostic
             record, (ii) a native error code which is specific to the data source, and (iii) the diagnostic message
             text.
@@ -1508,7 +1506,7 @@ class DriverManager:
         error code, and the diagnostic message text.
 
         :param handle: A handle for the diagnostic data structure, of the type indicated by HandleType. If HandleType is
-            SQL_HANDLE_ENV, Handle can be either a shared or an unshared environment handle.
+            SQL_HANDLE_ENV, Handle can be either a shared or an unshared environment.
         :return: A list of 3-tuples where each tuple contains (i) a five-character SQLSTATE code for the diagnostic
             record, (ii) a native error code which is specific to the data source, and (iii) the diagnostic message
             text.
@@ -1598,27 +1596,27 @@ class DriverManager:
     @overload
     def sql_get_env_attr(
         self,
-        environment_handle: EnvironmentHandle,
+        environment: Environment,
         attribute: Literal[EnvironmentAttribute.SQL_ATTR_CONNECTION_POOLING],
     ) -> SQLAttrConnectionPooling: ...
 
     @overload
     def sql_get_env_attr(
         self,
-        environment_handle: EnvironmentHandle,
+        environment: Environment,
         attribute: Literal[EnvironmentAttribute.SQL_ATTR_ODBC_VERSION],
     ) -> SQLAttrODBCVersion: ...
 
     @overload
     def sql_get_env_attr(
         self,
-        environment_handle: EnvironmentHandle,
+        environment: Environment,
         attribute: Literal[EnvironmentAttribute.SQL_ATTR_CP_MATCH],
     ) -> SQLAttrCPMatch: ...
 
     def sql_get_env_attr(
         self,
-        environment_handle: EnvironmentHandle,
+        environment: Environment,
         attribute: EnvironmentAttribute,
     ) -> Any:
         """Get the value of an environment attribute.
@@ -1626,14 +1624,14 @@ class DriverManager:
         This method calls SQLGetEnvAttr in the driver manager, which returns the current setting of an environment
         attribute.
 
-        :param environment_handle: The environment handle (HENV).
+        :param environment: The environment.
         :param attribute: The attribute to retrieve the value of.
         :return: The value of the environment attribute.
         """
         value = self._ffi.new("SQLINTEGER *")
         string_length_ptr = self._ffi.new("SQLINTEGER *")
         rc = self._lib.SQLGetEnvAttr(
-            self._ffi.cast("SQLHENV", environment_handle.handle),
+            self._ffi.cast("SQLHENV", environment.handle),
             int(attribute),
             value,
             self._ffi.sizeof("SQLINTEGER"),
@@ -1642,7 +1640,7 @@ class DriverManager:
         self._raise_for_fatal_return_code(
             return_code=rc,
             what="SQLGetEnvAttr",
-            handle=environment_handle,
+            handle=environment,
         )
         ret = int(value[0])
         if attribute == EnvironmentAttribute.SQL_ATTR_ODBC_VERSION:
@@ -1656,16 +1654,14 @@ class DriverManager:
     @overload
     def sql_get_functions(  # type: ignore[overload-overlap]
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         function_id: Literal[SQLApi.SQL_API_ALL_FUNCTIONS, SQLApi.SQL_API_ODBC3_ALL_FUNCTIONS],
     ) -> Sequence[int]: ...
 
     @overload
-    def sql_get_functions(self, connection_handle: ConnectionHandle, function_id: SQLApi) -> Literal[0, 1]: ...
+    def sql_get_functions(self, connection: Connection, function_id: SQLApi) -> Literal[0, 1]: ...
 
-    def sql_get_functions(
-        self, connection_handle: ConnectionHandle, function_id: SQLApi
-    ) -> Literal[0, 1] | Sequence[int]:
+    def sql_get_functions(self, connection: Connection, function_id: SQLApi) -> Literal[0, 1] | Sequence[int]:
         """Return information about which ODBC functions a driver supports.
 
         Support for individual ODBC functions can be determined by passing the relevant SQLApi enum to this function,
@@ -1675,7 +1671,7 @@ class DriverManager:
 
         .. code-block:: python
 
-            >>> driver_manager.sql_get_functions(connection_handle, SQLApi.SQL_API_SQLALLOCHANDLE)
+            >>> driver_manager.sql_get_functions(connection, SQLApi.SQL_API_SQLALLOCHANDLE)
             1
 
         There are two special SQLApi enums which determine support for "all" functions at the same time. They both cause
@@ -1691,7 +1687,7 @@ class DriverManager:
 
         .. code-block:: python
 
-            >>> funcs = driver_manager.sql_get_functions(connection_handle, SQLApi.SQL_API_ALL_FUNCTIONS)
+            >>> funcs = driver_manager.sql_get_functions(connection, SQLApi.SQL_API_ALL_FUNCTIONS)
             >>> is_sqlallocenv_supported = funcs[SQLApi.SQL_API_SQLALLOCENV]
             >>> print(is_sqlallocenv_supported)
             1
@@ -1711,11 +1707,11 @@ class DriverManager:
 
         .. code-block:: python
 
-            >>> bitmap = driver_manager.sql_get_functions(connection_handle, SQLApi.SQL_API_ODBC3_ALL_FUNCTIONS)
+            >>> bitmap = driver_manager.sql_get_functions(connection, SQLApi.SQL_API_ODBC3_ALL_FUNCTIONS)
             >>> driver_manager.sql_func_exists(bitmap, SQLApi.SQL_API_SQLALLOCHANDLE)
             True
 
-        :param connection_handle: The connection handle.
+        :param connection: The connection.
         :param function_id: The identifier of an ODBC function, or the special values SQL_API_ALL_FUNCTIONS or
             SQL_API_ODBC3_ALL_FUNCTIONS.
         :return: if `function_id` is a SQLApi representing an individual function, either 0 or 1 is returned; If it is
@@ -1736,7 +1732,7 @@ class DriverManager:
             supported_ptr = self._ffi.new("SQLUSMALLINT *")
 
         rc = self._lib.SQLGetFunctions(
-            connection_handle.handle,
+            connection.handle,
             int(function_id),
             supported_ptr,
         )
@@ -1749,11 +1745,11 @@ class DriverManager:
         rc_enum = self._raise_for_fatal_return_code(
             return_code=rc,
             what="SQLGetFunctions",
-            handle=connection_handle,
+            handle=connection,
         )
 
         if rc_enum == SQLReturn.SQL_SUCCESS_WITH_INFO:
-            diagnostics = self.sql_get_diag_rec_w(connection_handle)
+            diagnostics = self.sql_get_diag_rec_w(connection)
             for sql_state, native_error, message in diagnostics:
                 logger.warning(
                     "SQLGetFunctions returned SQL_SUCCESS_WITH_INFO: [%s] [%s] %s",
@@ -1775,7 +1771,7 @@ class DriverManager:
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[
             InfoType.SQL_ACCESSIBLE_PROCEDURES,
             InfoType.SQL_ACCESSIBLE_TABLES,
@@ -1799,7 +1795,7 @@ class DriverManager:
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[
             InfoType.SQL_CATALOG_NAME_SEPARATOR,
             InfoType.SQL_CATALOG_TERM,
@@ -1829,7 +1825,7 @@ class DriverManager:
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[
             InfoType.SQL_ACTIVE_ENVIRONMENTS,
             InfoType.SQL_MAX_ASYNC_CONCURRENT_STATEMENTS,
@@ -1860,91 +1856,91 @@ class DriverManager:
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_AGGREGATE_FUNCTIONS],
     ) -> SQLAggregateFunctions: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_ALTER_DOMAIN],
     ) -> SQLAlterDomain: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_ALTER_TABLE],
     ) -> SQLAlterTable: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_ASYNC_DBC_FUNCTIONS],
     ) -> SQLAsyncDbcFunctions: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_ASYNC_MODE],
     ) -> SQLAsyncMode: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_ASYNC_NOTIFICATION],
     ) -> SQLAsyncNotification: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_BATCH_ROW_COUNT],
     ) -> SQLBatchRowCount: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_BATCH_SUPPORT],
     ) -> SQLBatchSupport: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_BOOKMARK_PERSISTENCE],
     ) -> SQLBookmarkPersistence: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CATALOG_LOCATION],
     ) -> SQLCatalogLocation: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CATALOG_USAGE],
     ) -> SQLCatalogUsage: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CONCAT_NULL_BEHAVIOR],
     ) -> SQLConcatNullBehavior: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[
             InfoType.SQL_CONVERT_BIGINT,
             InfoType.SQL_CONVERT_BINARY,
@@ -1977,77 +1973,77 @@ class DriverManager:
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CONVERT_FUNCTIONS],
     ) -> SQLConvertFunctions: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CORRELATION_NAME],
     ) -> SQLCorrelationName: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CREATE_ASSERTION],
     ) -> SQLCreateAssertion: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CREATE_CHARACTER_SET],
     ) -> SQLCreateCharacterSet: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CREATE_COLLATION],
     ) -> SQLCreateCollation: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CREATE_DOMAIN],
     ) -> SQLCreateDomain: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CREATE_SCHEMA],
     ) -> SQLCreateSchema: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CREATE_TABLE],
     ) -> SQLCreateTable: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CREATE_TRANSLATION],
     ) -> SQLCreateTranslation: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CREATE_VIEW],
     ) -> SQLCreateView: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[
             InfoType.SQL_DYNAMIC_CURSOR_ATTRIBUTES1,
             InfoType.SQL_FORWARD_ONLY_CURSOR_ATTRIBUTES1,
@@ -2059,7 +2055,7 @@ class DriverManager:
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[
             InfoType.SQL_DYNAMIC_CURSOR_ATTRIBUTES2,
             InfoType.SQL_FORWARD_ONLY_CURSOR_ATTRIBUTES2,
@@ -2071,415 +2067,415 @@ class DriverManager:
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CURSOR_COMMIT_BEHAVIOR],
     ) -> SQLCursorCommitBehavior: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CURSOR_ROLLBACK_BEHAVIOR],
     ) -> SQLCursorRollbackBehavior: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_CURSOR_SENSITIVITY],
     ) -> SQLCursorSensitivity: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_DATETIME_LITERALS],
     ) -> SQLDatetimeLiterals: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_DDL_INDEX],
     ) -> SQLDdlIndex: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_DEFAULT_TXN_ISOLATION],
     ) -> SQLTxnIsolationOption: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_DRIVER_AWARE_POOLING_SUPPORTED],
     ) -> SQLDriverAwarePoolingSupported: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_DROP_ASSERTION],
     ) -> SQLDropAssertion: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_DROP_CHARACTER_SET],
     ) -> SQLDropCharacterSet: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_DROP_COLLATION],
     ) -> SQLDropCollation: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_DROP_DOMAIN],
     ) -> SQLDropDomain: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_DROP_SCHEMA],
     ) -> SQLDropSchema: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_DROP_TABLE],
     ) -> SQLDropTable: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_DROP_TRANSLATION],
     ) -> SQLDropTranslation: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_DROP_VIEW],
     ) -> SQLDropView: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_FILE_USAGE],
     ) -> SQLFileUsage: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_GETDATA_EXTENSIONS],
     ) -> SQLGetDataExtensions: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_GROUP_BY],
     ) -> SQLGroupBy: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_IDENTIFIER_CASE],
     ) -> SQLIdentifierCase: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_INDEX_KEYWORDS],
     ) -> SQLIndexKeywords: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_INFO_SCHEMA_VIEWS],
     ) -> SQLInfoSchemaViews: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_INSERT_STATEMENT],
     ) -> SQLInsertStatement: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_NON_NULLABLE_COLUMNS],
     ) -> SQLNonNullableColumns: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_NULL_COLLATION],
     ) -> SQLNullCollation: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_NUMERIC_FUNCTIONS],
     ) -> SQLNumericFunctions: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_ODBC_INTERFACE_CONFORMANCE],
     ) -> SQLOdbcInterfaceConformance: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_ODBC_SAG_CLI_CONFORMANCE],
     ) -> SQLOdbcSagCliConformance: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_ODBC_SQL_CONFORMANCE],
     ) -> SQLOdbcSqlConformance: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_OJ_CAPABILITIES],
     ) -> SQLOuterJoinCapabilities: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_OUTER_JOINS],
     ) -> SQLOuterJoins: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_PARAM_ARRAY_ROW_COUNTS],
     ) -> SQLParamArrayRowCounts: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_PARAM_ARRAY_SELECTS],
     ) -> SQLParamArraySelects: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_QUOTED_IDENTIFIER_CASE],
     ) -> SQLIdentifierCase: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SCHEMA_USAGE],
     ) -> SQLSchemaUsage: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SCROLL_CONCURRENCY],
     ) -> SQLScrollConcurrency: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SCROLL_OPTIONS],
     ) -> SQLScrollOptions: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SQL_CONFORMANCE],
     ) -> SQLSqlConformance: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SQL92_DATETIME_FUNCTIONS],
     ) -> SQLSql92DatetimeFunctions: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SQL92_FOREIGN_KEY_DELETE_RULE],
     ) -> SQLSql92ForeignKeyDeleteRule: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SQL92_FOREIGN_KEY_UPDATE_RULE],
     ) -> SQLSql92ForeignKeyUpdateRule: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SQL92_GRANT],
     ) -> SQLSql92Grant: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SQL92_NUMERIC_VALUE_FUNCTIONS],
     ) -> SQLSql92NumericValueFunctions: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SQL92_PREDICATES],
     ) -> SQLSql92Predicates: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SQL92_RELATIONAL_JOIN_OPERATORS],
     ) -> SQLSql92RelationalJoinOperators: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SQL92_REVOKE],
     ) -> SQLSql92Revoke: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SQL92_ROW_VALUE_CONSTRUCTOR],
     ) -> SQLSql92RowValueConstructor: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SQL92_STRING_FUNCTIONS],
     ) -> SQLSql92StringFunctions: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SQL92_VALUE_EXPRESSIONS],
     ) -> SQLSql92ValueExpressions: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_STANDARD_CLI_CONFORMANCE],
     ) -> SQLStandardCliConformance: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_STRING_FUNCTIONS],
     ) -> SQLStringFunctions: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SUBQUERIES],
     ) -> SQLSubqueries: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_SYSTEM_FUNCTIONS],
     ) -> SQLSystemFunctions: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_TIMEDATE_ADD_INTERVALS, InfoType.SQL_TIMEDATE_DIFF_INTERVALS],
     ) -> SQLTimestampIntervals: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_TIMEDATE_FUNCTIONS],
     ) -> SQLTimeDateFunctions: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_TXN_CAPABLE],
     ) -> SQLTxnCapable: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_TXN_ISOLATION_OPTION],
     ) -> SQLTxnIsolationOption: ...
 
     @overload
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: Literal[InfoType.SQL_UNION],
     ) -> SQLUnion: ...
 
     def sql_get_info_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         info_type: InfoType,
     ) -> Any:
         """Return information about the driver and data source associated with a connection.
 
-        :param connection_handle: Connection handle (HDBC).
+        :param connection: The Connection.
         :param info_type: Type of information.
         :return: The info for the requested info_type.
         :raise ODBCError: An error occurred.
         """
-        hdbc = connection_handle.handle
+        hdbc = connection.handle
         string_length_ptr = self._ffi.new("SQLSMALLINT *")
 
         is_string = info_type in SQL_GET_INFO_STRING_INFO_TYPES
@@ -2514,13 +2510,13 @@ class DriverManager:
             rc_enum = self._raise_for_fatal_return_code(
                 return_code=rc,
                 what="SQLGetInfoW",
-                handle=connection_handle,
+                handle=connection,
             )
 
             string_length: int = string_length_ptr[0]
 
             if rc_enum == SQLReturn.SQL_SUCCESS_WITH_INFO:
-                diagnostics = self.sql_get_diag_rec_w(connection_handle)
+                diagnostics = self.sql_get_diag_rec_w(connection)
 
                 if is_string and (
                     any(sql_state == "01004" for sql_state, native_error, message in diagnostics)
@@ -2556,24 +2552,24 @@ class DriverManager:
 
         return ret
 
-    def sql_get_type_info_w(self, statement_handle: StatementHandle, data_type: SQLDataType) -> None:
+    def sql_get_type_info_w(self, statement: Statement, data_type: SQLDataType) -> None:
         """Return information about data types supported by the data source in the form of a SQL result set.
 
         The data types are intended for use in Data Definition Language (DDL) statements.
 
-        :param statement_handle: The statement handle for the result set.
+        :param statement: The statement for the result set.
         :param data_type: The SQL data type. May be a driver-specific data type. SQL_ALL_TYPES specifies that
             information about all data types should be returned.
         """
         rc = self._lib.SQLGetTypeInfoW(
-            statement_handle.handle,
+            statement.handle,
             int(data_type),
         )
 
-        rc_enum = self._raise_for_fatal_return_code(rc, what="SQLGetTypeInfoW", handle=statement_handle)
+        rc_enum = self._raise_for_fatal_return_code(rc, what="SQLGetTypeInfoW", handle=statement)
 
         if rc_enum == SQLReturn.SQL_SUCCESS_WITH_INFO:
-            diagnostics = self.sql_get_diag_rec_w(statement_handle)
+            diagnostics = self.sql_get_diag_rec_w(statement)
             if diagnostics:
                 for sql_state, native_error, message in diagnostics:
                     logger.warning(
@@ -2583,10 +2579,10 @@ class DriverManager:
                         message,
                     )
 
-    def sql_native_sql_w(self, connection_handle: ConnectionHandle, statement_text: str) -> str:
+    def sql_native_sql_w(self, connection: Connection, statement_text: str) -> str:
         """Return the SQL string as modified by the driver. SQLNativeSql does not execute the SQL statement.
 
-        :param connection_handle: The connection handle.
+        :param connection: The connection.
         :param statement_text: SQL text string to be translated.
         :return: The translated SQL string.
         :raises ODBCError: An error occurred.
@@ -2622,7 +2618,7 @@ class DriverManager:
 
         while True:
             rc = self._lib.SQLNativeSqlW(
-                connection_handle.handle,
+                connection.handle,
                 in_statement,
                 len(statement_text),
                 out_statement,
@@ -2636,12 +2632,12 @@ class DriverManager:
             # - SQL_ERROR
             # - SQL_INVALID_HANDLE
 
-            rc_enum = self._raise_for_fatal_return_code(rc, what="SQLNativeSqlW", handle=connection_handle)
+            rc_enum = self._raise_for_fatal_return_code(rc, what="SQLNativeSqlW", handle=connection)
 
             out_stmt_len: int = out_stmt_len_ptr[0]
 
             if rc_enum == SQLReturn.SQL_SUCCESS_WITH_INFO:
-                diagnostics = self.sql_get_diag_rec_w(connection_handle)
+                diagnostics = self.sql_get_diag_rec_w(connection)
 
                 if diagnostics:
                     if any(sql_state == "01004" for sql_state, native_error, message in diagnostics):
@@ -2659,7 +2655,7 @@ class DriverManager:
 
         return self._decode_sqlwchar_buffer(out_statement, num_chars=out_stmt_len)
 
-    def sql_num_result_cols(self, statement_handle: StatementHandle) -> int:
+    def sql_num_result_cols(self, statement: Statement) -> int:
         """Return the number of columns in a result set.
 
         Can be called successfully only when the statement is in the prepared, executed, or positioned state.
@@ -2667,18 +2663,18 @@ class DriverManager:
         If the statement associated with the statement handle does not return columns, the return value from this method
         will be 0.
 
-        :param statement_handle: The statement handle for the result set.
+        :param statement: The statement for the result set.
         :return: The number of columns in a result set. (0 If the statement associated with StatementHandle does not
             return columns.)
         """
         buffer = self._ffi.new("SQLSMALLINT *")
 
-        rc = self._lib.SQLNumResultCols(statement_handle.handle, buffer)
+        rc = self._lib.SQLNumResultCols(statement.handle, buffer)
 
-        rc_enum = self._raise_for_fatal_return_code(rc, what="SQLNumResultCols", handle=statement_handle)
+        rc_enum = self._raise_for_fatal_return_code(rc, what="SQLNumResultCols", handle=statement)
 
         if rc_enum == SQLReturn.SQL_SUCCESS_WITH_INFO:
-            diagnostics = self.sql_get_diag_rec_w(statement_handle)
+            diagnostics = self.sql_get_diag_rec_w(statement)
             if diagnostics:
                 for sql_state, native_error, message in diagnostics:
                     logger.warning(
@@ -2690,7 +2686,7 @@ class DriverManager:
 
         return int(buffer[0])  # type narrowing
 
-    def sql_row_count(self, statement_handle: StatementHandle) -> int:
+    def sql_row_count(self, statement: Statement) -> int:
         """Return the number of rows affected by a statement.
 
         This can be:
@@ -2700,20 +2696,20 @@ class DriverManager:
 
         Some data sources may be able to return the number of rows returned by a SELECT statement.
 
-        :param statement_handle: The statement handle.
+        :param statement: The statement.
         :return: The number of rows affected by the statement.
         """
         row_count_ptr = self._ffi.new("SQLLEN *")
 
         rc = self._lib.SQLRowCount(
-            statement_handle.handle,
+            statement.handle,
             row_count_ptr,
         )
 
-        rc_enum = self._raise_for_fatal_return_code(return_code=rc, what="SQLRowCount", handle=statement_handle)
+        rc_enum = self._raise_for_fatal_return_code(return_code=rc, what="SQLRowCount", handle=statement)
 
         if rc_enum == SQLReturn.SQL_SUCCESS_WITH_INFO:
-            diagnostics = self.sql_get_diag_rec_w(statement_handle)
+            diagnostics = self.sql_get_diag_rec_w(statement)
             for sql_state, native_error, message in diagnostics:
                 logger.warning(
                     "SQLRowCount returned SQL_SUCCESS_WITH_INFO: [%s] [%s] %s",
@@ -2729,7 +2725,7 @@ class DriverManager:
     @overload
     def sql_set_connect_attr_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         attribute: Literal[ConnectionAttribute.SQL_ATTR_ACCESS_MODE],
         value: SQLAttrAccessMode,
     ) -> None: ...
@@ -2737,7 +2733,7 @@ class DriverManager:
     @overload
     def sql_set_connect_attr_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         attribute: Literal[ConnectionAttribute.SQL_ATTR_AUTOCOMMIT],
         value: SQLAttrAutocommit,
     ) -> None: ...
@@ -2745,14 +2741,14 @@ class DriverManager:
     @overload
     def sql_set_connect_attr_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         attribute: Literal[ConnectionAttribute.SQL_ATTR_TRACE],
         value: SQLAttrTrace,
     ) -> None: ...
 
     def sql_set_connect_attr_w(
         self,
-        connection_handle: ConnectionHandle,
+        connection: Connection,
         attribute: ConnectionAttribute,
         value: IntEnum,  # TODO: this can either be an integer or a string
     ) -> None:
@@ -2761,12 +2757,12 @@ class DriverManager:
         This method calls SQLSetConnectAttrW in the driver manager, which sets attributes that govern aspects of
         connections.
 
-        :param connection_handle: Connection handle (HDBC).
+        :param connection: The Connection.
         :param attribute: The attribute to set.
         :param value: The value to set. Depending on the value of `attribute`, `value` will either be a 32-bit integer
             or a string.
         """
-        hdbc = connection_handle.handle
+        hdbc = connection.handle
         rc = self._lib.SQLSetConnectAttrW(
             self._ffi.cast("SQLHDBC", hdbc),
             int(attribute),
@@ -2776,13 +2772,13 @@ class DriverManager:
         self._raise_for_fatal_return_code(
             return_code=rc,
             what="SQLSetConnectAttrW",
-            handle=connection_handle,
+            handle=connection,
         )
 
     @overload
     def sql_set_env_attr(
         self,
-        environment_handle: EnvironmentHandle,
+        environment: Environment,
         attribute: Literal[EnvironmentAttribute.SQL_ATTR_ODBC_VERSION],
         value: SQLAttrODBCVersion,
     ) -> None: ...
@@ -2790,7 +2786,7 @@ class DriverManager:
     @overload
     def sql_set_env_attr(
         self,
-        environment_handle: EnvironmentHandle,
+        environment: Environment,
         attribute: Literal[EnvironmentAttribute.SQL_ATTR_CONNECTION_POOLING],
         value: SQLAttrConnectionPooling,
     ) -> None: ...
@@ -2798,14 +2794,14 @@ class DriverManager:
     @overload
     def sql_set_env_attr(
         self,
-        environment_handle: EnvironmentHandle,
+        environment: Environment,
         attribute: Literal[EnvironmentAttribute.SQL_ATTR_CP_MATCH],
         value: SQLAttrCPMatch,
     ) -> None: ...
 
     def sql_set_env_attr(
         self,
-        environment_handle: EnvironmentHandle,
+        environment: Environment,
         attribute: EnvironmentAttribute,
         value: IntEnum,
     ) -> None:
@@ -2814,12 +2810,12 @@ class DriverManager:
         This method calls SQLSetEnvAttr in the driver manager, which sets attributes that govern aspects of
         environments.
 
-        :param environment_handle: Environment handle (HENV).
+        :param environment: The Environment.
         :param attribute: The attribute to set.
         :param value: The value to set. Depending on the value of `attribute`, `value` will either be a 32-bit integer
             or a string.
         """
-        henv = environment_handle.handle
+        henv = environment.handle
         rc = self._lib.SQLSetEnvAttr(
             self._ffi.cast("SQLHENV", henv),
             int(attribute),
@@ -2829,5 +2825,5 @@ class DriverManager:
         self._raise_for_fatal_return_code(
             return_code=rc,
             what="SQLSetEnvAttr",
-            handle=environment_handle,
+            handle=environment,
         )

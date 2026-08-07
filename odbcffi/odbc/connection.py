@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from .base import Handle
 from .enums import (
     ConnectionAttribute,
     HandleType,
@@ -11,34 +12,33 @@ from .enums import (
     SQLAttrAccessMode,
     SQLAttrAutocommit,
 )
-from .handle import Handle
 
 if TYPE_CHECKING:
     from types import TracebackType
 
     from typing_extensions import Self
 
-    from .environment_handle import EnvironmentHandle
+    from .environment import Environment
 
-__all__ = ["ConnectionHandle"]
+__all__ = ["Connection"]
 
 
-class ConnectionHandle(Handle):
+class Connection(Handle):
     """Python abstraction over an ODBC connection handle (HDBC)."""
 
-    def __init__(self, environment_handle: EnvironmentHandle) -> None:
-        """Initialise the ConnectionHandle instance, bound to the given ``EnvironmentHandle`` instance.
+    def __init__(self, environment: Environment) -> None:
+        """Initialise the Connection instance, bound to the given ``Environment`` instance.
 
         The underlying HDBC handle is not allocated until the connection is entered as a context manager. Likewise, no
         connection to the data source is established until ``open`` is called.
 
-        :param environment_handle: The parent EnvironmentHandle instance.
+        :param environment: The parent Environment instance.
         """
         super().__init__(
             handle_type=HandleType.SQL_HANDLE_DBC,
-            driver_manager=environment_handle._driver_manager,
+            driver_manager=environment._driver_manager,
         )
-        self._parent = environment_handle
+        self._parent = environment
         self.__open = False
 
     def __exit__(
@@ -97,14 +97,14 @@ class ConnectionHandle(Handle):
     def access_mode(self) -> SQLAttrAccessMode:
         """A ``SQLAttrAccessMode`` instance representing the access mode of the underlying connection."""
         return self._driver_manager.sql_get_connect_attr_w(
-            connection_handle=self,
+            connection=self,
             attribute=ConnectionAttribute.SQL_ATTR_ACCESS_MODE,
         )
 
     @access_mode.setter
     def access_mode(self, value: SQLAttrAccessMode) -> None:
         self._driver_manager.sql_set_connect_attr_w(
-            connection_handle=self,
+            connection=self,
             attribute=ConnectionAttribute.SQL_ATTR_ACCESS_MODE,
             value=value,
         )
@@ -113,14 +113,14 @@ class ConnectionHandle(Handle):
     def autocommit(self) -> SQLAttrAutocommit:
         """A ``SQLAttrAutocommit`` indicating whether autocommit is enabled or disabled."""
         return self._driver_manager.sql_get_connect_attr_w(
-            connection_handle=self,
+            connection=self,
             attribute=ConnectionAttribute.SQL_ATTR_AUTOCOMMIT,
         )
 
     @autocommit.setter
     def autocommit(self, value: SQLAttrAutocommit) -> None:
         self._driver_manager.sql_set_connect_attr_w(
-            connection_handle=self,
+            connection=self,
             attribute=ConnectionAttribute.SQL_ATTR_AUTOCOMMIT,
             value=value,
         )
@@ -132,11 +132,11 @@ class ConnectionHandle(Handle):
         This value can reflect a limitation imposed by either the driver or the data source. If there is no specified
         limit or the limit is unknown, this value is set to ``0``.
 
-        The ConnectionHandle must have an open connection before this property is accessed.
+        The Connection must have an open connection before this property is accessed.
 
         :raise ODBCError: The connection is not open yet.
         """
         return self._driver_manager.sql_get_info_w(
-            connection_handle=self,
+            connection=self,
             info_type=InfoType.SQL_MAX_CONCURRENT_ACTIVITIES,
         )

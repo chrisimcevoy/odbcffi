@@ -4,29 +4,29 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from odbcffi.odbc.base import Handle
 from odbcffi.odbc.enums import (
     EnvironmentAttribute,
     HandleType,
     SQLAttrConnectionPooling,
     SQLAttrODBCVersion,
 )
-from odbcffi.odbc.handle import Handle
 
 if TYPE_CHECKING:
     from typing_extensions import Self
 
     from .driver_manager import DriverManager
 
-__all__ = ["EnvironmentHandle"]
+__all__ = ["Environment"]
 
 
-class EnvironmentHandle(Handle):
+class Environment(Handle):
     """Python abstraction over an ODBC environment handle (HENV)."""
 
     def __init__(self, driver_manager: DriverManager) -> None:
-        """Initialise the EnvironmentHandle instance.
+        """Initialise the Environment instance.
 
-        :param driver_manager: The DriverManager instance that this EnvironmentHandle will be allocated from.
+        :param driver_manager: The DriverManager instance that this Environment will be allocated from.
         """
         super().__init__(
             handle_type=HandleType.SQL_HANDLE_ENV,
@@ -50,7 +50,7 @@ class EnvironmentHandle(Handle):
         Note that this must be set before a Connection is allocated.
 
         To enable connection pooling at the process-level (rather than at the Environment-level), the application must
-        call `DriverManager.sql_set_env_attr()` passing in `ffi.NULL` as the environment_handle *before* allocating the
+        call `DriverManager.sql_set_env_attr()` passing in `ffi.NULL` as the environment *before* allocating the
         Environment. Enabling process-level connection pooling is a write-only operation, hence no property is exposed
         for this on the DriverManager abstraction. Process-level connection pooling is automatically "inherited" for all
         connections created within that process, negating the need to set this HENV-specific property on the Environment
@@ -59,14 +59,14 @@ class EnvironmentHandle(Handle):
         Alternatively, applications with one Environment may simply set this Environment.connection_pooling attribute.
         """
         return self._driver_manager.sql_get_env_attr(
-            environment_handle=self,
+            environment=self,
             attribute=EnvironmentAttribute.SQL_ATTR_CONNECTION_POOLING,
         )
 
     @connection_pooling.setter
     def connection_pooling(self, value: SQLAttrConnectionPooling) -> None:
         self._driver_manager.sql_set_env_attr(
-            environment_handle=self,
+            environment=self,
             attribute=EnvironmentAttribute.SQL_ATTR_CONNECTION_POOLING,
             value=value,
         )
@@ -80,14 +80,14 @@ class EnvironmentHandle(Handle):
         exists for these environmental flags.
         """
         return self._driver_manager.sql_get_env_attr(
-            environment_handle=self,
+            environment=self,
             attribute=EnvironmentAttribute.SQL_ATTR_ODBC_VERSION,
         )
 
     @odbc_version.setter
     def odbc_version(self, value: SQLAttrODBCVersion) -> None:
         self._driver_manager.sql_set_env_attr(
-            environment_handle=self,
+            environment=self,
             attribute=EnvironmentAttribute.SQL_ATTR_ODBC_VERSION,
             value=value,
         )

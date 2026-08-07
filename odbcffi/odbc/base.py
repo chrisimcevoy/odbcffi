@@ -32,7 +32,7 @@ class Handle(ABC):
             raise RuntimeError("Cannot enter context manager twice")
         self._handle = self._driver_manager.sql_alloc_handle(
             handle=self,
-            parent_handle=self._parent if self._parent is not None else None,
+            parent=self._parent if self._parent is not None else None,
         )
         return self
 

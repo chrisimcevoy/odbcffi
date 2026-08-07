@@ -1,8 +1,8 @@
-from odbcffi.odbc.connection_handle import ConnectionHandle
+from odbcffi.odbc.connection import Connection
 from odbcffi.odbc.driver_manager import DriverManager
 from odbcffi.odbc.enums import SQLAttrAutocommit, SQLAttrODBCVersion
-from odbcffi.odbc.environment_handle import EnvironmentHandle
-from odbcffi.odbc.statement_handle import StatementHandle
+from odbcffi.odbc.environment import Environment
+from odbcffi.odbc.statement import Statement
 
 
 def test_basic_odbc_programming_steps(connection_string: str) -> None:
@@ -16,7 +16,7 @@ def test_basic_odbc_programming_steps(connection_string: str) -> None:
 
     driver_manager = DriverManager.autoload()
 
-    with EnvironmentHandle(driver_manager) as henv:
+    with Environment(driver_manager) as henv:
         # The application then registers the version of ODBC to which it
         # conforms by calling SQLSetEnvAttr with the SQL_ATTR_APP_ODBC_VER
         # environment attribute.
@@ -25,7 +25,7 @@ def test_basic_odbc_programming_steps(connection_string: str) -> None:
         # Next, the application allocates a connection handle with
         # SQLAllocHandle and connects to the data source with SQLConnect,
         # SQLDriverConnect, or SQLBrowseConnect.
-        with ConnectionHandle(henv) as hdbc:
+        with Connection(henv) as hdbc:
             hdbc.open(connection_string)
 
             # The application then sets any connection attributes, such as
@@ -45,6 +45,6 @@ def test_basic_odbc_programming_steps(connection_string: str) -> None:
             # SQLAllocHandle, and many applications set statement attributes,
             # such as the cursor type, with SQLSetStmtAttr.
 
-            with StatementHandle(hdbc):
+            with Statement(hdbc):
                 # TODO: Finish writing this test
                 pass
