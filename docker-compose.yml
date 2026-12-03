@@ -50,7 +50,7 @@ services:
     <<: *common-setup
 
   mysql:
-    image: mysql:latest@sha256:66aec17cd21a956029b83f083b813073859e8355dc1a00e55df6ba02f0e32345
+    image: mysql:latest@sha256:144d9b5b956be348519c6f034d80eb62757c737a5b8991fb4e49bb941b28939d
     container_name: mysql
     ports:
       - "3306:3306"
