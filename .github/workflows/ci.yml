@@ -80,7 +80,7 @@ jobs:
           sudo ACCEPT_EULA=Y apt-get install -y msodbcsql17 msodbcsql18
 
           # mysql connector
-          curl -L -o mysql-connector-odbc.deb https://dev.mysql.com/get/Downloads/Connector-ODBC/26.7/mysql-connector-odbc_26.7.0-1debian12_amd64.deb
+          curl -L -o mysql-connector-odbc.deb https://dev.mysql.com/get/Downloads/Connector-ODBC/26.10/mysql-connector-odbc_26.10.0-1debian12_amd64.deb
           sudo dpkg -i mysql-connector-odbc.deb
           rm mysql-connector-odbc.deb
           
