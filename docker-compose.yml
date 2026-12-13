@@ -79,7 +79,7 @@ services:
       retries: 10
 
   sqlserver:
-    image: mcr.microsoft.com/mssql/server@sha256:86cc6144ef39bb0fbed2329e1ad79b13ee82e7b2e4739213a0db0800e668a74a
+    image: mcr.microsoft.com/mssql/server@sha256:8b39805405ae65bd6342cc9e848ee8fe33f7af819b85899654610c368ebfb901
     container_name: sqlserver
     environment:
       - ACCEPT_EULA=Y
