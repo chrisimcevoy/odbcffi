@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-__all__ = ["ODBCError"]
-
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .enums import SQLReturn
+
+__all__ = ["ODBCError"]
 
 
 class ODBCError(Exception):
@@ -16,7 +16,6 @@ class ODBCError(Exception):
     def __init__(
         self,
         *,
-        what: str,
         sql_state: str | None = None,
         native_error: int | None = None,
         message_text: str,
@@ -24,14 +23,12 @@ class ODBCError(Exception):
     ) -> None:
         """Initialize the ODBCError object.
 
-        :param what: The name of the driver manager function which was called.
         :param sql_state: The ODBC error code from driver manager diagnostics, if available.
         :param native_error: The ODBC native error code from driver manager diagnostics, if available.
         :param message_text: The diagnostic message from the driver manager, or an odbcffi-defined error message if
             diagnostics were not available.
         :param return_code: The return
         """
-        self.what = what
         self.sql_state = sql_state
         self.native_error = native_error
         self.message_text = message_text
@@ -39,7 +36,6 @@ class ODBCError(Exception):
         super().__init__(self._build_message())
 
     def _build_message(self) -> str:
-        prefix = f"{self.what}:"
 
         parts: list[str] = []
 
@@ -53,4 +49,4 @@ class ODBCError(Exception):
 
         parts.append(self.message_text)
 
-        return f"{prefix} {' '.join(parts)}".strip()
+        return f"{' '.join(parts)}".strip()

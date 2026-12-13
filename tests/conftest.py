@@ -7,13 +7,18 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from odbcffi.odbc.connection_handle import ConnectionHandle
+from odbcffi.odbc.connection import Connection
 from odbcffi.odbc.driver_manager import DriverManager
-from odbcffi.odbc.environment_handle import EnvironmentHandle
-from odbcffi.odbc.statement_handle import StatementHandle
+from odbcffi.odbc.enums import HandleType, SQLReturn
+from odbcffi.odbc.environment import Environment
+from odbcffi.odbc.ffi import HSTMTPointer
+from odbcffi.odbc.helpers.handles import allocate_hdbc, allocate_henv
 
 if TYPE_CHECKING:
     from collections.abc import Generator
+
+    from odbcffi.odbc.types import HDBC, HENV, HSTMT
+
 
 PLATFORM = platform.system()
 
@@ -147,7 +152,7 @@ class ConnectionInfo:
         pytest.param(
             ConnectionInfo(
                 dbms_name="MySQL",
-                driver="MySQL ODBC 26.7 Unicode Driver",
+                driver="MySQL ODBC 26.10 Unicode Driver",
                 host=MYSQL_HOST,
                 port=3306,
                 username="root",
@@ -165,7 +170,7 @@ class ConnectionInfo:
         pytest.param(
             ConnectionInfo(
                 dbms_name="MySQL",
-                driver="MySQL ODBC 26.7 ANSI Driver",
+                driver="MySQL ODBC 26.10 ANSI Driver",
                 host=MYSQL_HOST,
                 port=3306,
                 username="root",
@@ -201,85 +206,179 @@ def driver_manager() -> DriverManager:
 
 
 @pytest.fixture
-def unixodbc_driver_manager() -> DriverManager:
-    dm = DriverManager(driver_manager_lib_name="libodbc.so.2")
-    assert dm.is_unixodbc, f"Expected unixODBC, got {dm.driver_manager_type} ({dm.driver_manager_lib_name})"
-    return dm
+def henv_rw(driver_manager: DriverManager) -> Generator[HENV]:
+    """An environment handle (HENV).
+
+    This is a function-scoped fixture used in tests which need to mutate the handle state.
+    """
+    with allocate_henv(driver_manager) as henv:
+        yield henv
+
+
+@pytest.fixture
+def hdbc(driver_manager: DriverManager, henv_rw: HENV) -> Generator[HDBC]:
+    """A connection handle (HDBC) that is not yet connected to a data source."""
+    with allocate_hdbc(driver_manager, henv_rw) as hdbc:
+        yield hdbc
+
+
+@pytest.fixture
+def hdbc_rw(driver_manager: DriverManager, henv_rw: HENV, connection_string: str) -> Generator[HDBC]:
+    """A connection handle (HDBC) that is already connected to the data source.
+
+    This is a function-scoped fixture used in tests which need to mutate the handle state.
+    """
+    with allocate_hdbc(driver_manager, henv_rw) as hdbc:
+        assert driver_manager.sql_driver_connect_w(
+            connection_handle=hdbc,
+            in_connection_str=connection_string,
+        ) in (SQLReturn.SQL_SUCCESS, SQLReturn.SQL_SUCCESS_WITH_INFO)
+
+        yield hdbc
+
+        assert (driver_manager.sql_disconnect(hdbc)) == SQLReturn.SQL_SUCCESS
+
+
+@pytest.fixture
+def hstmt_rw(driver_manager: DriverManager, hdbc_rw: HDBC) -> Generator[HSTMT]:
+    """A statement handle (HSTMT) bound to an open connection (HDBC).
+
+    This is a function-scoped fixture used in tests which need to mutate the handle state.
+    """
+
+    ptr = HSTMTPointer()
+
+    assert (
+        driver_manager.sql_alloc_handle(
+            handle_type=HandleType.SQL_HANDLE_STMT,
+            input_handle=hdbc_rw,
+            output_handle_ptr=ptr,
+        )
+    ) == SQLReturn.SQL_SUCCESS
+
+    hstmt = ptr.dereference()
+
+    yield hstmt
+
+    assert (
+        driver_manager.sql_free_handle(
+            handle_type=HandleType.SQL_HANDLE_STMT,
+            handle=hstmt,
+        )
+        == SQLReturn.SQL_SUCCESS
+    )
 
 
 @pytest.fixture(scope="session")
-def environment_handle(driver_manager: DriverManager) -> Generator[EnvironmentHandle]:
-    """An environment handle fixture, with the "session" pytest scope.
+def henv_ro(driver_manager: DriverManager) -> Generator[HENV]:
+    """A read-only environment handle (HENV).
+
+    This is a session-scoped fixture used in tests which do not need to mutate the handle state.
+    """
+    with allocate_henv(driver_manager) as henv:
+        yield henv
+
+
+@pytest.fixture(scope="session")
+def hdbc_ro(driver_manager: DriverManager, henv_ro: HENV, connection_string: str) -> Generator[HDBC]:
+    """A connection handle (HDBC) that is already connected to the data source.
+
+    This is a session-scoped fixture used in tests which do not need to mutate the handle state.
+    """
+    with allocate_hdbc(driver_manager, henv_ro) as hdbc:
+        assert driver_manager.sql_driver_connect_w(
+            connection_handle=hdbc,
+            in_connection_str=connection_string,
+        ) in (SQLReturn.SQL_SUCCESS, SQLReturn.SQL_SUCCESS_WITH_INFO)
+
+        yield hdbc
+
+        assert (driver_manager.sql_disconnect(hdbc)) == SQLReturn.SQL_SUCCESS
+
+
+@pytest.fixture(scope="session")
+def hstmt_ro(driver_manager: DriverManager, hdbc_ro: HDBC) -> Generator[HSTMT]:
+    """A statement handle (HSTMT) bound to an open connection (HDBC).
+
+    This is a session-scoped fixture used in tests which do not need to mutate the handle state.
+    """
+
+    ptr = HSTMTPointer()
+
+    assert (
+        driver_manager.sql_alloc_handle(
+            handle_type=HandleType.SQL_HANDLE_STMT,
+            input_handle=hdbc_ro,
+            output_handle_ptr=ptr,
+        )
+    ) == SQLReturn.SQL_SUCCESS
+
+    hstmt = ptr.dereference()
+
+    yield hstmt
+
+    assert (
+        driver_manager.sql_free_handle(
+            handle_type=HandleType.SQL_HANDLE_STMT,
+            handle=hstmt,
+        )
+        == SQLReturn.SQL_SUCCESS
+    )
+
+
+@pytest.fixture(scope="session")
+def environment_ro(driver_manager: DriverManager) -> Generator[Environment]:
+    """An Environment fixture, with the "session" pytest scope.
 
     Useful for making tests which do not mutate the environment state faster.
     """
-    with EnvironmentHandle(driver_manager=driver_manager) as henv:
+
+    with Environment(driver_manager=driver_manager) as henv:
         yield henv
 
 
 @pytest.fixture
-def isolated_environment_handle(driver_manager: DriverManager) -> Generator[EnvironmentHandle]:
-    """An environment handle fixture, with the default "function" pytest scope.
+def environment_rw(driver_manager: DriverManager) -> Generator[Environment]:
+    """An Environment fixture, with the "session" pytest scope.
 
-    Useful for tests which need to mutate the environment state.
+    Useful for making tests which do not mutate the environment state faster.
     """
-    with EnvironmentHandle(driver_manager=driver_manager) as henv:
+
+    with Environment(driver_manager=driver_manager) as henv:
         yield henv
 
 
 @pytest.fixture(scope="session")
-def connection_handle(
-    environment_handle: EnvironmentHandle,
-) -> Generator[ConnectionHandle]:
-    """A connection handle fixture, with the "session" pytest scope.
+def connection_ro(environment_ro: Environment) -> Generator[Connection]:
+    """A Connection, with the "session" pytest scope."""
 
-    Useful for making tests which do not need to mutate the connection faster.
-    """
-    with ConnectionHandle(environment_handle=environment_handle) as hdbc:
-        yield hdbc
-
-
-@pytest.fixture
-def isolated_connection_handle(
-    environment_handle: EnvironmentHandle,
-) -> Generator[ConnectionHandle]:
-    """A connection handle fixture with the default "function" pytest scope.
-
-    Useful for tests which need to mutate the connection state.
-    """
-    with ConnectionHandle(environment_handle=environment_handle) as hdbc:
-        yield hdbc
+    with Connection(environment=environment_ro) as connection:
+        yield connection
 
 
 @pytest.fixture(scope="session")
-def open_connection_handle(
-    environment_handle: EnvironmentHandle, connection_string: str
-) -> Generator[ConnectionHandle]:
-    """A connection handle that has already opened a connection, with the "session" pytest scope.
+def connection_ro_open(environment_ro: Environment, connection_string: str) -> Generator[Connection]:
+    """A Connection, with the "session" pytest scope."""
 
-    Useful for making tests which do not mutate the connection state faster.
-    """
-    with ConnectionHandle(environment_handle=environment_handle) as hdbc:
-        hdbc.open(connection_string=connection_string)
-        yield hdbc
+    with Connection(environment=environment_ro) as connection:
+        connection.open(connection_string)
+        yield connection
+        connection.close()
 
 
 @pytest.fixture
-def isolated_open_connection_handle(
-    isolated_environment_handle: EnvironmentHandle, connection_string: str
-) -> Generator[ConnectionHandle]:
-    """A connection handle that has already opened a connection, with the default "function" pytest scope.
+def connection_rw(environment_rw: Environment) -> Generator[Connection]:
+    """A Connection, with the "function" pytest scope."""
 
-    Useful for tests which need to mutate the connection state.
-    """
-    with ConnectionHandle(environment_handle=isolated_environment_handle) as hdbc:
-        hdbc.open(connection_string=connection_string)
-        yield hdbc
+    with Connection(environment=environment_rw) as connection:
+        yield connection
 
 
 @pytest.fixture
-def statement_handle(open_connection_handle: ConnectionHandle) -> Generator[StatementHandle]:
-    """A statement handle bound to an open connection."""
+def connection_rw_open(environment_rw: Environment, connection_string: str) -> Generator[Connection]:
+    """A Connection, with the "function" pytest scope which is connected to the data source."""
 
-    with StatementHandle(connection_handle=open_connection_handle) as hstmt:
-        yield hstmt
+    with Connection(environment=environment_rw) as connection:
+        connection.open(connection_string)
+        yield connection
+        connection.close()

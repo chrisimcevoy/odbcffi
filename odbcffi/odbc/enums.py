@@ -8,7 +8,7 @@ They are logically grouped as Python enums to aid static typing for function arg
 from __future__ import annotations
 
 import platform
-from enum import Enum, IntEnum, IntFlag
+from enum import IntEnum, IntFlag, StrEnum
 
 __all__ = [
     "CDataType",
@@ -18,6 +18,7 @@ __all__ = [
     "FetchDirection",
     "HandleType",
     "InfoType",
+    "Nullable",
     "SQLAggregateFunctions",
     "SQLAlterDomain",
     "SQLAlterTable",
@@ -561,7 +562,7 @@ class InfoType(IntEnum):
     This InfoType has been renamed for ODBC 3.0 from the ODBC 2.0 InfoType SQL_QUALIFIER_TERM.
     """
     SQL_SCROLL_CONCURRENCY = 43
-    """A 32-bit bitmask enumerating the concurrency control options enabled for scrollable cursors."""
+    """A SQLINTEGER bitmask enumerating the concurrency control options enabled for scrollable cursors."""
     SQL_SCROLL_OPTIONS = 44
     """An SQLUINTEGER bitmask enumerating the scroll options supported for scrollable cursors."""
     SQL_TABLE_TERM = 45
@@ -1360,6 +1361,14 @@ class InfoType(IntEnum):
     """
     SQL_ASYNC_NOTIFICATION = 10025
     """A SQLUINTEGER value that indicates if the driver supports asynchronous notification."""
+
+
+class Nullable(IntEnum):
+    """Indicates whether a column allows NULL values."""
+
+    SQL_NO_NULLS = 0
+    SQL_NULLABLE = 1
+    SQL_NULLABLE_UNKNOWN = 2
 
 
 class SQLAggregateFunctions(IntFlag):
@@ -3028,8 +3037,8 @@ class SQLOuterJoinCapabilities(IntFlag):
     """
 
 
-class SQLOuterJoins(Enum):
-    """Indicated the level of support for outer joins."""
+class SQLOuterJoins(StrEnum):
+    """A character string indicating the level of support for outer joins."""
 
     NO = "N"
     """The data source does not support outer joins."""
@@ -3130,7 +3139,7 @@ class SQLReturn(IntEnum):
 
 
 class SQLScrollConcurrency(IntFlag):
-    """A 32-bit bitmask enumerating the concurrency control options supported for scrollable cursors."""
+    """A SQLINTEGER bitmask enumerating the concurrency control options supported for scrollable cursors."""
 
     SQL_SCCO_READ_ONLY = 0x00000001
     """Cursor is read only.

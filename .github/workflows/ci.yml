@@ -54,14 +54,13 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         python-version:
-          - "3.10"
           - "3.11"
           - "3.12"
           - "3.13"
           - "3.14"
           - "3.15"
-          - "pypy-3.10"
           - "pypy-3.11"
+          - "pypy-3.12"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,7 +80,7 @@ jobs:
           sudo ACCEPT_EULA=Y apt-get install -y msodbcsql17 msodbcsql18
 
           # mysql connector
-          curl -L -o mysql-connector-odbc.deb https://dev.mysql.com/get/Downloads/Connector-ODBC/26.7/mysql-connector-odbc_26.7.0-1debian12_amd64.deb
+          curl -L -o mysql-connector-odbc.deb https://dev.mysql.com/get/Downloads/Connector-ODBC/26.10/mysql-connector-odbc_26.10.0-1debian12_amd64.deb
           sudo dpkg -i mysql-connector-odbc.deb
           rm mysql-connector-odbc.deb
           
@@ -115,9 +114,9 @@ jobs:
 
       - name: Install MySQL (Windows)
         if: runner.os == 'Windows'
-        uses: shogo82148/actions-setup-mysql@62da9377d83991fce27b6ed2a397d3306121e41d # v1.53.1
+        uses: shogo82148/actions-setup-mysql@13a38f2af408e58a0c80168fc620a63a15357339 # v1.56.2
         with:
-          mysql-version: "26.7"
+          mysql-version: "26.10"
           root-password: super-secret-password
           user: sa
           password: Password123
