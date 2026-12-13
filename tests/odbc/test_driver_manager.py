@@ -6,7 +6,7 @@ import pytest
 from odbcffi.odbc.driver_manager import SQL_API_ODBC3_ALL_FUNCTIONS_SIZE, DriverManager
 from odbcffi.odbc.enums import *
 from odbcffi.odbc.ffi import *
-from odbcffi.odbc.helpers.diagnostics import raise_odbc_error_from_diagnostics
+from odbcffi.odbc.helpers.diagnostics import get_diagnostics, raise_odbc_error_from_diagnostics
 from odbcffi.odbc.helpers.results import get_result_set
 from odbcffi.odbc.macros import sql_func_exists
 from odbcffi.odbc.types import HDBC, HENV, HSTMT
@@ -3041,7 +3041,7 @@ class TestSQLGetInfoW:
                 string_length_ptr=string_length_ptr,
             )
             == SQLReturn.SQL_SUCCESS
-        )
+        ), get_diagnostics(driver_manager, hdbc_ro, HandleType.SQL_HANDLE_DBC)
 
         actual: str = info_value_ptr.decode(num_bytes=string_length_ptr.dereference())
 
