@@ -97,7 +97,7 @@ jobs:
 
       - name: Install SQL Server (Windows)
         if: runner.os == 'Windows'
-        uses: potatoqualitee/mssqlsuite@2291d923e83859edd871679c05b379037376761f # v1.12
+        uses: potatoqualitee/mssqlsuite@bc850f242e5fe551e36cea6fa4bed608c58fa489 # v2
         with:
           install: sqlengine
           version: 2025
