@@ -114,7 +114,7 @@ jobs:
 
       - name: Install MySQL (Windows)
         if: runner.os == 'Windows'
-        uses: shogo82148/actions-setup-mysql@62da9377d83991fce27b6ed2a397d3306121e41d # v1.53.1
+        uses: shogo82148/actions-setup-mysql@13a38f2af408e58a0c80168fc620a63a15357339 # v1.56.2
         with:
           mysql-version: "26.10"
           root-password: super-secret-password
