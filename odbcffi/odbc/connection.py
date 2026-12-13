@@ -2,28 +2,31 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
-from .base import Handle
 from .enums import (
     ConnectionAttribute,
     HandleType,
     InfoType,
     SQLAttrAccessMode,
     SQLAttrAutocommit,
+    SQLReturn,
 )
+from .ffi import HDBCPointer, SQLUIntegerEnumPointer, SQLUSmallIntPointer
+from .helpers.diagnostics import raise_odbc_error_from_diagnostics
 
 if TYPE_CHECKING:
     from types import TracebackType
+    from typing import Self
 
-    from typing_extensions import Self
-
+    from .driver_manager import DriverManager
     from .environment import Environment
+    from .types import HDBC
 
 __all__ = ["Connection"]
 
 
-class Connection(Handle):
+class Connection:
     """Python abstraction over an ODBC connection handle (HDBC)."""
 
     def __init__(self, environment: Environment) -> None:
@@ -34,12 +37,37 @@ class Connection(Handle):
 
         :param environment: The parent Environment instance.
         """
-        super().__init__(
-            handle_type=HandleType.SQL_HANDLE_DBC,
-            driver_manager=environment._driver_manager,
-        )
-        self._parent = environment
+        self.environment: Final = environment
+        """The Environment that this Connection instance belongs to."""
+        self._hdbc: HDBC | None = None
         self.__open = False
+
+    def __enter__(self) -> Self:
+        """Allocate resources before entering the context."""
+        if self._hdbc is not None:
+            raise RuntimeError("Cannot enter context manager twice")
+
+        output_handle_ptr = HDBCPointer()
+
+        sql_return = self.environment.driver_manager.sql_alloc_handle(
+            handle_type=HandleType.SQL_HANDLE_DBC,
+            input_handle=self.environment.henv,
+            output_handle_ptr=output_handle_ptr,
+        )
+
+        match sql_return:
+            case SQLReturn.SQL_SUCCESS:
+                self._hdbc = output_handle_ptr.dereference()
+                return self
+            case SQLReturn.SQL_SUCCESS_WITH_INFO:
+                raise NotImplementedError
+            case SQLReturn.SQL_ERROR | SQLReturn.SQL_INVALID_HANDLE:
+                raise_odbc_error_from_diagnostics(
+                    driver_manager=self.environment.driver_manager,
+                    sql_return=sql_return,
+                    handle=self.environment.henv,
+                    handle_type=HandleType.SQL_HANDLE_ENV,
+                )
 
     def __exit__(
         self,
@@ -54,10 +82,21 @@ class Connection(Handle):
 
         Any exception raised within the context is propagated unchanged.
         """
-        try:
-            self.close()
-        finally:
-            super().__exit__(exc_type, exc_val, exc_tb)
+        self.close()
+
+        sql_return = self.driver_manager.sql_free_handle(handle_type=HandleType.SQL_HANDLE_DBC, handle=self.hdbc)
+
+        match sql_return:
+            case SQLReturn.SQL_SUCCESS:
+                self._hdbc = None
+                return
+            case SQLReturn.SQL_ERROR | SQLReturn.SQL_INVALID_HANDLE:
+                raise_odbc_error_from_diagnostics(
+                    driver_manager=self.driver_manager,
+                    sql_return=sql_return,
+                    handle=self.hdbc,
+                    handle_type=HandleType.SQL_HANDLE_DBC,
+                )
 
     def open(self, connection_string: str) -> Self:
         """Establish a connection using the given connection string.
@@ -71,8 +110,8 @@ class Connection(Handle):
         """
         if self.__open:
             raise RuntimeError("Cannot open connection twice")
-        self._driver_manager.sql_driver_connect_w(
-            self,
+        self.driver_manager.sql_driver_connect_w(
+            self.hdbc,
             connection_string,
         )
         self.__open = True
@@ -88,42 +127,133 @@ class Connection(Handle):
         """
         if not self.__open:
             return
-        if self._handle is None:
+        if self._hdbc is None:
             return
-        self._driver_manager.sql_disconnect(self)
+        self.driver_manager.sql_disconnect(self.hdbc)
         self.__open = False
 
     @property
     def access_mode(self) -> SQLAttrAccessMode:
-        """A ``SQLAttrAccessMode`` instance representing the access mode of the underlying connection."""
-        return self._driver_manager.sql_get_connect_attr_w(
-            connection=self,
+        """A ``SQLAttrAccessMode`` instance representing the access mode of the underlying connection.
+
+        Can be set either before or after the connection is open, depending on the driver. Interoperable applications do
+        so before connecting as some drivers do not support doing so after.
+        """
+        value_ptr = SQLUIntegerEnumPointer(SQLAttrAccessMode)
+
+        sql_return = self.driver_manager.sql_get_connect_attr_w(
+            connection_handle=self.hdbc,
             attribute=ConnectionAttribute.SQL_ATTR_ACCESS_MODE,
+            value_ptr=value_ptr,
         )
+
+        match sql_return:
+            case SQLReturn.SQL_SUCCESS:
+                return value_ptr.dereference()
+            case SQLReturn.SQL_SUCCESS_WITH_INFO | SQLReturn.SQL_NO_DATA:
+                raise NotImplementedError
+            case SQLReturn.SQL_ERROR | SQLReturn.SQL_INVALID_HANDLE:
+                raise_odbc_error_from_diagnostics(
+                    driver_manager=self.driver_manager,
+                    sql_return=sql_return,
+                    handle=self.hdbc,
+                    handle_type=HandleType.SQL_HANDLE_DBC,
+                )
 
     @access_mode.setter
     def access_mode(self, value: SQLAttrAccessMode) -> None:
-        self._driver_manager.sql_set_connect_attr_w(
-            connection=self,
+        sql_return = self.driver_manager.sql_set_connect_attr_w(
+            connection_handle=self.hdbc,
             attribute=ConnectionAttribute.SQL_ATTR_ACCESS_MODE,
             value=value,
         )
 
+        match sql_return:
+            case SQLReturn.SQL_SUCCESS:
+                return
+            case SQLReturn.SQL_SUCCESS_WITH_INFO:
+                raise NotImplementedError
+            case SQLReturn.SQL_STILL_EXECUTING:
+                raise NotImplementedError
+            case SQLReturn.SQL_ERROR | SQLReturn.SQL_INVALID_HANDLE:
+                raise_odbc_error_from_diagnostics(
+                    driver_manager=self.driver_manager,
+                    sql_return=sql_return,
+                    handle=self.hdbc,
+                    handle_type=HandleType.SQL_HANDLE_DBC,
+                )
+
     @property
     def autocommit(self) -> SQLAttrAutocommit:
-        """A ``SQLAttrAutocommit`` indicating whether autocommit is enabled or disabled."""
-        return self._driver_manager.sql_get_connect_attr_w(
-            connection=self,
+        """A ``SQLAttrAutocommit`` indicating whether autocommit is enabled or disabled.
+
+        When set to False, applications should call SQLEndTran(SQL_ROLLBACK) if any API returns SQL_ERROR to ensure
+        transactional consistency.
+        """
+        value_ptr = SQLUIntegerEnumPointer(SQLAttrAutocommit)
+
+        sql_return = self.driver_manager.sql_get_connect_attr_w(
+            connection_handle=self.hdbc,
             attribute=ConnectionAttribute.SQL_ATTR_AUTOCOMMIT,
+            value_ptr=value_ptr,
         )
+
+        match sql_return:
+            case SQLReturn.SQL_SUCCESS:
+                return value_ptr.dereference()
+            case SQLReturn.SQL_SUCCESS_WITH_INFO:
+                raise NotImplementedError
+            case SQLReturn.SQL_NO_DATA:
+                raise NotImplementedError
+            case SQLReturn.SQL_ERROR | SQLReturn.SQL_INVALID_HANDLE:
+                raise_odbc_error_from_diagnostics(
+                    driver_manager=self.driver_manager,
+                    sql_return=sql_return,
+                    handle=self.hdbc,
+                    handle_type=HandleType.SQL_HANDLE_DBC,
+                )
 
     @autocommit.setter
     def autocommit(self, value: SQLAttrAutocommit) -> None:
-        self._driver_manager.sql_set_connect_attr_w(
-            connection=self,
+        sql_return = self.driver_manager.sql_set_connect_attr_w(
+            connection_handle=self.hdbc,
             attribute=ConnectionAttribute.SQL_ATTR_AUTOCOMMIT,
             value=value,
         )
+
+        match sql_return:
+            case SQLReturn.SQL_SUCCESS:
+                return
+            case SQLReturn.SQL_SUCCESS_WITH_INFO:
+                raise NotImplementedError
+            case SQLReturn.SQL_STILL_EXECUTING:
+                raise NotImplementedError
+            case SQLReturn.SQL_ERROR | SQLReturn.SQL_INVALID_HANDLE:
+                raise_odbc_error_from_diagnostics(
+                    driver_manager=self.driver_manager,
+                    sql_return=sql_return,
+                    handle=self.hdbc,
+                    handle_type=HandleType.SQL_HANDLE_DBC,
+                )
+
+    @property
+    def driver_manager(self) -> DriverManager:
+        """The ``DriverManager`` via which this Connection's handle (HDBC) was allocated.
+
+        :return: The ``DriverManager`` instance.
+        """
+        return self.environment.driver_manager
+
+    @property
+    def hdbc(self) -> HDBC:
+        """The raw connection handle (HDBC).
+
+        :return: The raw connection handle (HDBC)
+        :raise AttributeError: The connection handle (HDBC) has not been allocated yet.
+        """
+        if (hdbc := self._hdbc) is None:
+            raise AttributeError("The environment handle (HENV) has not been allocated yet.")
+        return hdbc
 
     @property
     def max_concurrent_activities(self) -> int:
@@ -136,7 +266,23 @@ class Connection(Handle):
 
         :raise ODBCError: The connection is not open yet.
         """
-        return self._driver_manager.sql_get_info_w(
-            connection=self,
+        info_value_ptr = SQLUSmallIntPointer()
+
+        sql_return = self.driver_manager.sql_get_info_w(
+            connection_handle=self.hdbc,
             info_type=InfoType.SQL_MAX_CONCURRENT_ACTIVITIES,
+            info_value_ptr=info_value_ptr,
         )
+
+        match sql_return:
+            case SQLReturn.SQL_SUCCESS:
+                return info_value_ptr.dereference()
+            case SQLReturn.SQL_SUCCESS_WITH_INFO:
+                raise NotImplementedError
+            case SQLReturn.SQL_ERROR | SQLReturn.SQL_INVALID_HANDLE:
+                raise_odbc_error_from_diagnostics(
+                    driver_manager=self.driver_manager,
+                    sql_return=sql_return,
+                    handle=self.hdbc,
+                    handle_type=HandleType.SQL_HANDLE_DBC,
+                )

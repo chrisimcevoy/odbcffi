@@ -1,4 +1,4 @@
-FROM ghcr.io/astral-sh/uv:0.12-trixie@sha256:cdb9c942f24d6ef9a2888ba635e96a9c7c9758eb4dc58c1165f4b6c311d1cbc5
+FROM ghcr.io/astral-sh/uv:0.13-trixie@sha256:8b8e5a63bc794842dd0389fe6590eeb0f263d292d6c0b7e502212b6c0fde9380
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -33,7 +33,7 @@ RUN apt-get update && \
     && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 \
     \
     # MySQL Driver \
-    && curl -L -o mysql-connector-odbc.deb https://dev.mysql.com/get/Downloads/Connector-ODBC/26.7/mysql-connector-odbc_26.7.0-1debian12_amd64.deb \
+    && curl -L -o mysql-connector-odbc.deb https://dev.mysql.com/get/Downloads/Connector-ODBC/26.10/mysql-connector-odbc_26.10.0-1debian12_amd64.deb \
     && dpkg -i mysql-connector-odbc.deb \
     && rm mysql-connector-odbc.deb \
     && rm -rf /var/lib/apt/lists/*
@@ -42,6 +42,6 @@ WORKDIR /usr/src/app
 
 COPY pyproject.toml uv.lock ./
 
-ARG UV_PYTHON=python3.10
+ARG UV_PYTHON=python3.11
 ENV UV_PYTHON=${UV_PYTHON}
 RUN uv sync --locked
