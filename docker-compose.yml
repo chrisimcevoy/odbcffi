@@ -10,6 +10,7 @@ x-common-setup: &common-setup
       condition: service_healthy
     sqlserver:
       condition: service_healthy
+  platform: linux/amd64
   volumes:
     - .:/usr/src/app
   environment:
