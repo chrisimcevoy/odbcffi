@@ -10,7 +10,7 @@ def suffix() -> str | None:
 
 @pytest.fixture(scope="module")
 def connection_string(driver: str, suffix: str | None) -> str:
-    host = os.environ.get("SQL_SERVER_HOST", "localhost")
+    host = os.environ.get("SQL_SERVER_HOST", "127.0.0.1")
 
     conn_str = f"DRIVER={{{driver}}};PORT=1433;SERVER={host};UID=sa;PWD=Password123;"
 
