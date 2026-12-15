@@ -136,6 +136,12 @@ class ConnectionInfo:
                 port=5432,
                 username="sa",
                 password="Password123",  # noqa: S106
+                suffix=(
+                    # Tell PostgreSQL to show system tables. Useful for the SQLTables test, so we have a non-empty
+                    # result set.
+                    # https://odbc.postgresql.org/docs/configuration/
+                    "ShowSystemTables=1;"
+                ),
             ),
             id="PgSQL Unicode",
         ),
@@ -147,6 +153,12 @@ class ConnectionInfo:
                 port=5432,
                 username="sa",
                 password="Password123",  # noqa: S106
+                suffix=(
+                    # Tell PostgreSQL to show system tables. Useful for the SQLTables test, so we have a non-empty
+                    # result set.
+                    # https://odbc.postgresql.org/docs/configuration/
+                    "ShowSystemTables=1;"
+                ),
             ),
             id="PgSQL ANSI",
         ),
@@ -196,12 +208,12 @@ def connection_info(
     return info
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def connection_string(connection_info: ConnectionInfo) -> str:
     return connection_info.connection_string
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def driver_manager() -> DriverManager:
     return DriverManager.autoload()
 
@@ -272,21 +284,21 @@ def hstmt_rw(driver_manager: DriverManager, hdbc_rw: HDBC) -> Generator[HSTMT]:
     )
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def henv_ro(driver_manager: DriverManager) -> Generator[HENV]:
     """A read-only environment handle (HENV).
 
-    This is a session-scoped fixture used in tests which do not need to mutate the handle state.
+    This is a module-scoped fixture used in tests which do not need to mutate the handle state.
     """
     with allocate_henv(driver_manager) as henv:
         yield henv
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def hdbc_ro(driver_manager: DriverManager, henv_ro: HENV, connection_string: str) -> Generator[HDBC]:
     """A connection handle (HDBC) that is already connected to the data source.
 
-    This is a session-scoped fixture used in tests which do not need to mutate the handle state.
+    This is a module-scoped fixture used in tests which do not need to mutate the handle state.
     """
     with allocate_hdbc(driver_manager, henv_ro) as hdbc:
         assert driver_manager.sql_driver_connect_w(
@@ -301,11 +313,11 @@ def hdbc_ro(driver_manager: DriverManager, henv_ro: HENV, connection_string: str
         assert (driver_manager.sql_disconnect(hdbc)) == SQLReturn.SQL_SUCCESS
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def hstmt_ro(driver_manager: DriverManager, hdbc_ro: HDBC) -> Generator[HSTMT]:
     """A statement handle (HSTMT) bound to an open connection (HDBC).
 
-    This is a session-scoped fixture used in tests which do not need to mutate the handle state.
+    This is a module-scoped fixture used in tests which do not need to mutate the handle state.
     """
 
     ptr = HSTMTPointer()
@@ -331,9 +343,9 @@ def hstmt_ro(driver_manager: DriverManager, hdbc_ro: HDBC) -> Generator[HSTMT]:
     )
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def environment_ro(driver_manager: DriverManager) -> Generator[Environment]:
-    """An Environment fixture, with the "session" pytest scope.
+    """An Environment fixture, with the "module" pytest scope.
 
     Useful for making tests which do not mutate the environment state faster.
     """
@@ -344,7 +356,7 @@ def environment_ro(driver_manager: DriverManager) -> Generator[Environment]:
 
 @pytest.fixture
 def environment_rw(driver_manager: DriverManager) -> Generator[Environment]:
-    """An Environment fixture, with the "session" pytest scope.
+    """An Environment fixture, with the "module" pytest scope.
 
     Useful for making tests which do not mutate the environment state faster.
     """
@@ -353,17 +365,17 @@ def environment_rw(driver_manager: DriverManager) -> Generator[Environment]:
         yield henv
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def connection_ro(environment_ro: Environment) -> Generator[Connection]:
-    """A Connection, with the "session" pytest scope."""
+    """A Connection, with the "module" pytest scope."""
 
     with Connection(environment=environment_ro) as connection:
         yield connection
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def connection_ro_open(environment_ro: Environment, connection_string: str) -> Generator[Connection]:
-    """A Connection, with the "session" pytest scope."""
+    """A Connection, with the "module" pytest scope."""
 
     with Connection(environment=environment_ro) as connection:
         connection.open(connection_string)

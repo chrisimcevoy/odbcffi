@@ -789,7 +789,7 @@ class DriverManager:
             SQLReturn.SQL_ERROR,
             SQLReturn.SQL_INVALID_HANDLE,
         }:
-            raise RuntimeError(f"Unexpected SQLReturn for SQLGetDiagRecW: {sql_return.name}")
+            raise RuntimeError(f"Unexpected SQLReturn for SQLGetData: {sql_return.name}")
 
         return sql_return
 
@@ -2753,5 +2753,101 @@ class DriverManager:
             SQLReturn.SQL_INVALID_HANDLE,
         }:
             raise RuntimeError(f"Unexpected SQLReturn for SQLSetEnvAttr: {sql_return.name}")
+
+        return sql_return
+
+    def sql_tables_w(
+        self,
+        statement_handle: HSTMT,
+        catalog_name: str | None = None,
+        schema_name: str | None = None,
+        table_name: str | None = None,
+        table_type: str | None = None,
+    ) -> Literal[
+        SQLReturn.SQL_SUCCESS,
+        SQLReturn.SQL_SUCCESS_WITH_INFO,
+        SQLReturn.SQL_STILL_EXECUTING,
+        SQLReturn.SQL_ERROR,
+        SQLReturn.SQL_INVALID_HANDLE,
+    ]:
+        """Generate a list of table, catalog, or schema names, and table types as a result set.
+
+        SQLTables lists all tables in the requested range. A user may or may not have SELECT privileges to any of these
+        tables. To check accessibility, an application can:
+
+        - Call SQLGetInfo and check the SQL_ACCESSIBLE_TABLES information type.
+        - Call SQLTablePrivileges to check the privileges for each table.
+
+        Otherwise, the application must be able to handle a situation where the user selects a table for which SELECT
+        privileges are not granted.
+
+        The SchemaName and TableName arguments accept search patterns. The CatalogName argument accepts search patterns
+        if the SQL_ODBC_VERSION environment attribute is SQL_OV_ODBC3; it does not accept search patterns if
+        SQL_OV_ODBC2 is set. If SQL_OV_ODBC3 is set, an ODBC 3*.x* driver will require that wildcard characters in the
+        CatalogName argument be escaped to be treated literally.
+
+        To support enumeration of catalogs, schemas, and table types, the following special semantics are defined for
+        the CatalogName, SchemaName, TableName, and TableType arguments of SQLTables:
+
+        - If CatalogName is SQL_ALL_CATALOGS and SchemaName and TableName are empty strings, the result set contains a
+          list of valid catalogs for the data source. (All columns except the TABLE_CAT column contain NULLs.)
+        - If SchemaName is SQL_ALL_SCHEMAS and CatalogName and TableName are empty strings, the result set contains a
+          list of valid schemas for the data source. (All columns except the TABLE_SCHEM column contain NULLs.)
+        - If TableType is SQL_ALL_TABLE_TYPES and CatalogName, SchemaName, and TableName are empty strings, the result
+          set contains a list of valid table types for the data source. (All columns except the TABLE_TYPE column
+          contain NULLs.)
+
+        If TableType is not an empty string, it must contain a list of comma-separated values for the types of interest;
+        each value can be enclosed in single quotation marks (') or unquoted, for example, 'TABLE', 'VIEW' or TABLE,
+        VIEW. An application should always specify the table type in uppercase; the driver should convert the table type
+        to whatever case is needed by the data source. If the data source does not support a specified table type,
+        SQLTables does not return any results for that type.
+
+        SQLTables returns the results as a standard result set, ordered by TABLE_TYPE, TABLE_CAT, TABLE_SCHEM, and
+        TABLE_NAME.
+
+        To determine the actual lengths of the TABLE_CAT, TABLE_SCHEM, and TABLE_NAME columns, an application can call
+        SQLGetInfo with the SQL_MAX_CATALOG_NAME_LEN, SQL_MAX_SCHEMA_NAME_LEN, and SQL_MAX_TABLE_NAME_LEN information
+        types.
+
+        Additional columns beyond column 5 (REMARKS) can be defined by the driver. An application should gain access to
+        driver-specific columns by counting down from the end of the result set instead of specifying an explicit
+        ordinal position.
+
+        :param statement_handle: Statement handle for retrieved results.
+        :param catalog_name: The CatalogName argument accepts search patterns if the SQL_ODBC_VERSION environment
+            attribute is SQL_OV_ODBC3; it does not accept search patterns if SQL_OV_ODBC2 is set. If a driver supports
+            catalogs for some tables but not for others, such as when a driver retrieves data from different DBMSs, an
+            empty string ("") indicates those tables that do not have catalogs.
+        :param schema_name: String search pattern for schema names. If a driver supports schemas for some tables but not
+            for others, such as when the driver retrieves data from different DBMSs, an empty string ("") indicates
+            those tables that do not have schemas.
+        :param table_name: String search pattern for table names.
+        :param table_type: A comma-separated string of table types to match.
+        :return: A SQLReturn value indicating the status of the call.
+        :raise RuntimeError: The SQLReturn was not one of the expected values.
+        """
+        sql_return = SQLReturn(
+            self._lib.SQLTablesW(
+                statement_handle,
+                FFI.NULL if catalog_name is None else encode_sqlwchar_buffer(catalog_name),
+                SQL_NTS,
+                FFI.NULL if schema_name is None else encode_sqlwchar_buffer(schema_name),
+                SQL_NTS,
+                FFI.NULL if table_name is None else encode_sqlwchar_buffer(table_name),
+                SQL_NTS,
+                FFI.NULL if table_type is None else encode_sqlwchar_buffer(table_type),
+                SQL_NTS,
+            )
+        )
+
+        if sql_return not in {
+            SQLReturn.SQL_SUCCESS,
+            SQLReturn.SQL_SUCCESS_WITH_INFO,
+            SQLReturn.SQL_STILL_EXECUTING,
+            SQLReturn.SQL_ERROR,
+            SQLReturn.SQL_INVALID_HANDLE,
+        }:
+            raise RuntimeError(f"Unexpected SQLReturn for SQLTablesW: {sql_return.name}")
 
         return sql_return
