@@ -12,6 +12,7 @@ from odbcffi.odbc.driver_manager import DriverManager
 from odbcffi.odbc.enums import HandleType, SQLReturn
 from odbcffi.odbc.environment import Environment
 from odbcffi.odbc.ffi import HSTMTPointer
+from odbcffi.odbc.helpers.diagnostics import get_diagnostics
 from odbcffi.odbc.helpers.handles import allocate_hdbc, allocate_henv
 
 if TYPE_CHECKING:
@@ -24,9 +25,9 @@ PLATFORM = platform.system()
 
 # These are set in docker-compose.yml.
 # Default to localhost otherwise (e.g. in github actions).
-MYSQL_HOST = os.environ.get("MYSQL_HOST", "localhost")
-POSTGRESQL_HOST = os.environ.get("POSTGRESQL_HOST", "localhost")
-SQL_SERVER_HOST = os.environ.get("SQL_SERVER_HOST", "localhost")
+MYSQL_HOST = os.environ.get("MYSQL_HOST", "127.0.0.1")
+POSTGRESQL_HOST = os.environ.get("POSTGRESQL_HOST", "127.0.0.1")
+SQL_SERVER_HOST = os.environ.get("SQL_SERVER_HOST", "127.0.0.1")
 
 
 @dataclass(frozen=True)
@@ -232,7 +233,9 @@ def hdbc_rw(driver_manager: DriverManager, henv_rw: HENV, connection_string: str
         assert driver_manager.sql_driver_connect_w(
             connection_handle=hdbc,
             in_connection_str=connection_string,
-        ) in (SQLReturn.SQL_SUCCESS, SQLReturn.SQL_SUCCESS_WITH_INFO)
+        ) in (SQLReturn.SQL_SUCCESS, SQLReturn.SQL_SUCCESS_WITH_INFO), get_diagnostics(
+            driver_manager, hdbc, HandleType.SQL_HANDLE_DBC
+        )
 
         yield hdbc
 
@@ -289,7 +292,9 @@ def hdbc_ro(driver_manager: DriverManager, henv_ro: HENV, connection_string: str
         assert driver_manager.sql_driver_connect_w(
             connection_handle=hdbc,
             in_connection_str=connection_string,
-        ) in (SQLReturn.SQL_SUCCESS, SQLReturn.SQL_SUCCESS_WITH_INFO)
+        ) in (SQLReturn.SQL_SUCCESS, SQLReturn.SQL_SUCCESS_WITH_INFO), get_diagnostics(
+            driver_manager, hdbc, HandleType.SQL_HANDLE_DBC
+        )
 
         yield hdbc
 

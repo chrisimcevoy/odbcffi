@@ -92,38 +92,49 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install --verbose psqlodbc
-          choco install --verbose mysql.odbc
+          choco install -y psqlodbc mysql.odbc sqlserver-odbcdriver-18
+      
+          if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+          }
+      
+          Get-OdbcDriver -Platform All |
+              Format-Table Name, Platform -AutoSize
 
-      - name: Install SQL Server (Windows)
+      - name: Install WSL distribution (Windows)
         if: runner.os == 'Windows'
-        uses: potatoqualitee/mssqlsuite@bc850f242e5fe551e36cea6fa4bed608c58fa489 # v2
-        with:
-          install: sqlengine
-          version: 2025
-          sa-password: Password123
-          show-log: true
+        shell: pwsh
+        run: |
+          wsl --set-default-version 2
+          wsl --install Debian --web-download --no-launch
 
-      - name: Install PostgreSQL (Windows)
+      - name: Keep WSL alive (Windows)
         if: runner.os == 'Windows'
-        uses: ikalnytskyi/action-setup-postgres@325155bfd7807b2a21ac9c2c7bb9b9a6eacc44df # v9
-        with:
-          username: sa
-          password: Password123
-          database: sa
+        shell: pwsh
+        run: |
+          Start-Process wsl.exe `
+            -ArgumentList '-d Debian -u root --exec sleep infinity' `
+            -WindowStyle Hidden
 
-      - name: Install MySQL (Windows)
+      - name: Install Docker (Windows)
         if: runner.os == 'Windows'
-        uses: shogo82148/actions-setup-mysql@13a38f2af408e58a0c80168fc620a63a15357339 # v1.56.2
-        with:
-          mysql-version: "26.10"
-          root-password: super-secret-password
-          user: sa
-          password: Password123
+        shell: pwsh
+        run: |
+          wsl -d Debian -u root -- apt-get update
+          wsl -d Debian -u root -- apt-get install -y docker.io docker-compose
+          wsl -d Debian -u root -- service docker start
 
-      - name: Build the docker-compose stack (Linux)
-        if: runner.os == 'Linux'
-        run: docker compose up -d --wait sqlserver postgresql mysql
+      - name: Start databases
+        shell: pwsh
+        run: |
+          if ($IsWindows) {
+              wsl -d Debian -u root -- docker compose up -d --wait sqlserver postgresql mysql
+          } else {
+              docker compose up -d --wait sqlserver postgresql mysql
+          }
+          if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+          }
 
       - name: Set up Python
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
