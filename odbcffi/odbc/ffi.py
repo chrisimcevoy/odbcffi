@@ -208,6 +208,17 @@ SQLRETURN SQLSetEnvAttr(
      SQLINTEGER   Attribute,
      SQLPOINTER   ValuePtr,
      SQLINTEGER   StringLength);
+
+SQLRETURN SQLTablesW(
+     SQLHSTMT       StatementHandle,
+     SQLWCHAR *     CatalogName,
+     SQLSMALLINT    NameLength1,
+     SQLWCHAR *     SchemaName,
+     SQLSMALLINT    NameLength2,
+     SQLWCHAR *     TableName,
+     SQLSMALLINT    NameLength3,
+     SQLWCHAR *     TableType,
+     SQLSMALLINT    NameLength4);
 """
 
 FFI.cdef(ODBC_CDEF)

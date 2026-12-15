@@ -178,11 +178,11 @@ class TestSQLEndTran:
         # Drop & create a table with one int column.
         assert driver_manager.sql_exec_direct_w(
             hstmt,
-            "drop table if exists test_sql_end_tran_for_environment;",
+            "drop table if exists test_sql_end_tran_for_connection;",
         ) in (SQLReturn.SQL_SUCCESS, SQLReturn.SQL_NO_DATA, SQLReturn.SQL_SUCCESS_WITH_INFO)
         assert driver_manager.sql_exec_direct_w(
             hstmt,
-            "create table test_sql_end_tran_for_environment (id integer);",
+            "create table test_sql_end_tran_for_connection (id integer);",
         ) in (SQLReturn.SQL_SUCCESS, SQLReturn.SQL_NO_DATA)
         assert (
             driver_manager.sql_end_tran(
@@ -198,7 +198,7 @@ class TestSQLEndTran:
         assert (
             driver_manager.sql_exec_direct_w(
                 hstmt,
-                "insert into test_sql_end_tran_for_environment (id) values (1);",
+                "insert into test_sql_end_tran_for_connection (id) values (1);",
             )
             == SQLReturn.SQL_SUCCESS
         )
@@ -215,7 +215,7 @@ class TestSQLEndTran:
         assert (
             driver_manager.sql_exec_direct_w(
                 hstmt,
-                "select id from test_sql_end_tran_for_environment;",
+                "select id from test_sql_end_tran_for_connection;",
             )
             == SQLReturn.SQL_SUCCESS
         )
@@ -232,6 +232,20 @@ class TestSQLEndTran:
             driver_manager.sql_close_cursor(hstmt)
 
         assert actual == expected
+
+        # Drop the table
+        assert driver_manager.sql_exec_direct_w(
+            hstmt,
+            "drop table if exists test_sql_end_tran_for_connection;",
+        ) in (SQLReturn.SQL_SUCCESS, SQLReturn.SQL_NO_DATA, SQLReturn.SQL_SUCCESS_WITH_INFO)
+        assert (
+            driver_manager.sql_end_tran(
+                handle_type=HandleType.SQL_HANDLE_DBC,
+                handle=hdbc_rw,
+                completion_type=TransactionCompletionType.SQL_COMMIT,
+            )
+            == SQLReturn.SQL_SUCCESS
+        )
 
     @pytest.mark.parametrize(
         ("insert_statement_completion_type", "expected"),
@@ -339,6 +353,20 @@ class TestSQLEndTran:
             driver_manager.sql_close_cursor(hstmt)
 
         assert actual == expected
+
+        # Drop the table.
+        assert driver_manager.sql_exec_direct_w(
+            hstmt,
+            "drop table if exists test_sql_end_tran_for_environment;",
+        ) in (SQLReturn.SQL_SUCCESS, SQLReturn.SQL_NO_DATA, SQLReturn.SQL_SUCCESS_WITH_INFO)
+        assert (
+            driver_manager.sql_end_tran(
+                handle_type=HandleType.SQL_HANDLE_ENV,
+                handle=henv_rw,
+                completion_type=TransactionCompletionType.SQL_COMMIT,
+            )
+            == SQLReturn.SQL_SUCCESS
+        )
 
 
 class TestSQLExecDirectW:
