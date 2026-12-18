@@ -1,8 +1,11 @@
+from typing import final
+
 import pytest
 
 from odbcffi.odbc.driver_manager import DriverManager
-from odbcffi.odbc.types import HSTMT
-from tests.odbc.platform_specific.sql_server import SQLTablesWTest
+from odbcffi.odbc.enums import *
+from odbcffi.odbc.types import HDBC, HSTMT
+from tests.odbc.platform_specific.sql_server import SQLGetInfoWTest, SQLTablesWTest
 
 
 @pytest.fixture(scope="module")
@@ -10,6 +13,353 @@ def driver() -> str:
     return "FreeTDS"
 
 
+@final
+class TestSQLGetInfoW(SQLGetInfoWTest):
+    @property
+    def expected_sql_async_mode(self) -> SQLAsyncMode:
+        return SQLAsyncMode.SQL_AM_NONE
+
+    @property
+    def expected_sql_convert_binary(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_LONGVARBINARY
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_bit(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_char(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_LONGVARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_TIMESTAMP
+            | SQLConvert.SQL_CVT_LONGVARBINARY
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WLONGVARCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_decimal(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_float(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_integer(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_numeric(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_real(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_smallint(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_tinyint(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_varbinary(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_LONGVARBINARY
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_varchar(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_LONGVARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_TIMESTAMP
+            | SQLConvert.SQL_CVT_LONGVARBINARY
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WLONGVARCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_wchar(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_LONGVARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_TIMESTAMP
+            | SQLConvert.SQL_CVT_LONGVARBINARY
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WLONGVARCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_wvarchar(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_LONGVARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_TIMESTAMP
+            | SQLConvert.SQL_CVT_LONGVARBINARY
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WLONGVARCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_ddl_index(self) -> SQLDdlIndex:
+        return SQLDdlIndex(0)
+
+    def test_sql_async_dbc_functions(
+        self,
+        driver_manager: DriverManager,
+        hdbc_ro: HDBC,
+    ) -> None:
+        with pytest.raises(AssertionError, match=r"Option not supported."):
+            super().test_sql_async_dbc_functions(driver_manager, hdbc_ro)
+
+    def test_sql_collation_seq(self, driver_manager: DriverManager, hdbc_ro: HDBC) -> None:
+        # https://github.com/FreeTDS/freetds/blob/217ffa7674ae3462c5d663ae2df579a98f44c348/src/odbc/odbc.c#L5551-L5554
+        with pytest.raises(AssertionError, match=r"Option not supported."):
+            super().test_sql_collation_seq(driver_manager, hdbc_ro)
+
+    def test_sql_convert_bigint(self, driver_manager: DriverManager, hdbc_ro: HDBC) -> None:
+        # https://github.com/FreeTDS/freetds/blob/217ffa7674ae3462c5d663ae2df579a98f44c348/src/odbc/odbc.c#L5564
+        with pytest.raises(AssertionError, match=r"Option not supported."):
+            super().test_sql_convert_bigint(driver_manager, hdbc_ro)
+
+    def test_sql_convert_date(self, driver_manager: DriverManager, hdbc_ro: HDBC) -> None:
+        # https://github.com/FreeTDS/freetds/blob/217ffa7674ae3462c5d663ae2df579a98f44c348/src/odbc/odbc.c#L5564
+        with pytest.raises(AssertionError, match=r"Option not supported."):
+            super().test_sql_convert_date(driver_manager, hdbc_ro)
+
+    def test_sql_convert_double(self, driver_manager: DriverManager, hdbc_ro: HDBC) -> None:
+        # https://github.com/FreeTDS/freetds/blob/217ffa7674ae3462c5d663ae2df579a98f44c348/src/odbc/odbc.c#L5564
+        with pytest.raises(AssertionError, match=r"Option not supported."):
+            super().test_sql_convert_date(driver_manager, hdbc_ro)
+
+    def test_sql_convert_guid(self, driver_manager: DriverManager, hdbc_ro: HDBC) -> None:
+        # https://github.com/FreeTDS/freetds/blob/217ffa7674ae3462c5d663ae2df579a98f44c348/src/odbc/odbc.c#L5564
+        with pytest.raises(AssertionError, match=r"Option not supported."):
+            super().test_sql_convert_guid(driver_manager, hdbc_ro)
+
+    def test_sql_convert_interval_day_time(
+        self,
+        driver_manager: DriverManager,
+        hdbc_ro: HDBC,
+    ) -> None:
+        with pytest.raises(AssertionError, match=r"Option not supported."):
+            super().test_sql_convert_interval_day_time(driver_manager, hdbc_ro)
+
+    def test_sql_convert_interval_year_month(
+        self,
+        driver_manager: DriverManager,
+        hdbc_ro: HDBC,
+    ) -> None:
+        with pytest.raises(AssertionError, match=r"Option not supported."):
+            super().test_sql_convert_interval_year_month(driver_manager, hdbc_ro)
+
+    def test_sql_convert_time(
+        self,
+        driver_manager: DriverManager,
+        hdbc_ro: HDBC,
+    ) -> None:
+        with pytest.raises(AssertionError, match=r"Option not supported."):
+            super().test_sql_convert_time(driver_manager, hdbc_ro)
+
+    def test_sql_driver_aware_pooling_supported(self, driver_manager: DriverManager, hdbc_ro: HDBC) -> None:
+        with pytest.raises(AssertionError, match=r"Option not supported."):
+            super().test_sql_driver_aware_pooling_supported(driver_manager, hdbc_ro)
+
+
+@final
 class TestSQLTablesW(SQLTablesWTest):
     @property
     def expected_result_set_for_all_schema_names(self) -> list[dict[str, str | None]]:

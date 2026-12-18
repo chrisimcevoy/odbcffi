@@ -1,4 +1,574 @@
-from tests.odbc.platform_specific.base import BaseSQLTablesWTest
+from typing import Literal
+
+from odbcffi.odbc.enums import *
+from tests.odbc.platform_specific.base import BaseSQLGetInfoWTest, BaseSQLTablesWTest
+
+
+class SQLGetInfoWTest(BaseSQLGetInfoWTest):
+    @property
+    def expected_sql_accessible_procedures(self) -> Literal["Y", "N"]:
+        return "Y"
+
+    @property
+    def expected_sql_accessible_tables(self) -> Literal["Y", "N"]:
+        return "Y"
+
+    @property
+    def expected_sql_active_environments(self) -> int:
+        return 0
+
+    @property
+    def expected_sql_aggregate_functions(self) -> SQLAggregateFunctions:
+        return SQLAggregateFunctions.SQL_AF_ALL
+
+    @property
+    def expected_sql_alter_domain(self) -> SQLAlterDomain:
+        return SQLAlterDomain(0)
+
+    @property
+    def expected_sql_alter_table(self) -> SQLAlterTable:
+        return (
+            SQLAlterTable.SQL_AT_ADD_COLUMN
+            | SQLAlterTable.SQL_AT_ADD_CONSTRAINT
+            | SQLAlterTable.SQL_AT_ADD_COLUMN_SINGLE
+            | SQLAlterTable.SQL_AT_ADD_COLUMN_DEFAULT
+            | SQLAlterTable.SQL_AT_DROP_COLUMN_RESTRICT
+            | SQLAlterTable.SQL_AT_ADD_TABLE_CONSTRAINT
+            | SQLAlterTable.SQL_AT_CONSTRAINT_NAME_DEFINITION
+        )
+
+    @property
+    def expected_sql_async_dbc_functions(self) -> SQLAsyncDbcFunctions:
+        return SQLAsyncDbcFunctions.SQL_ASYNC_DBC_CAPABLE
+
+    @property
+    def expected_sql_async_mode(self) -> SQLAsyncMode:
+        return SQLAsyncMode.SQL_AM_STATEMENT
+
+    @property
+    def expected_sql_batch_row_count(self) -> SQLBatchRowCount:
+        return SQLBatchRowCount.SQL_BRC_EXPLICIT
+
+    @property
+    def expected_sql_batch_support(self) -> SQLBatchSupport:
+        return (
+            SQLBatchSupport.SQL_BS_SELECT_EXPLICIT
+            | SQLBatchSupport.SQL_BS_ROW_COUNT_EXPLICIT
+            | SQLBatchSupport.SQL_BS_SELECT_PROC
+            | SQLBatchSupport.SQL_BS_ROW_COUNT_PROC
+        )
+
+    @property
+    def expected_sql_bookmark_persistence(self) -> SQLBookmarkPersistence:
+        return (
+            SQLBookmarkPersistence.SQL_BP_DELETE
+            | SQLBookmarkPersistence.SQL_BP_UPDATE
+            | SQLBookmarkPersistence.SQL_BP_SCROLL
+        )
+
+    @property
+    def expected_sql_catalog_location(self) -> SQLCatalogLocation:
+        return SQLCatalogLocation.SQL_CL_START
+
+    @property
+    def expected_sql_catalog_name(self) -> Literal["Y", "N"]:
+        return "Y"
+
+    @property
+    def expected_sql_catalog_name_separator(self) -> str:
+        return "."
+
+    @property
+    def expected_sql_catalog_term(self) -> str:
+        return "database"
+
+    @property
+    def expected_sql_catalog_usage(self) -> SQLCatalogUsage:
+        return (
+            SQLCatalogUsage.SQL_CU_DML_STATEMENTS
+            | SQLCatalogUsage.SQL_CU_PROCEDURE_INVOCATION
+            | SQLCatalogUsage.SQL_CU_TABLE_DEFINITION
+        )
+
+    @property
+    def expected_sql_collation_seq(self) -> str:
+        return "ISO 8859-1"
+
+    @property
+    def expected_sql_column_alias(self) -> Literal["Y", "N"]:
+        return "Y"
+
+    @property
+    def expected_sql_concat_null_behavior(self) -> SQLConcatNullBehavior:
+        return SQLConcatNullBehavior.SQL_CB_NULL
+
+    @property
+    def expected_sql_convert_bigint(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_binary(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_LONGVARBINARY
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_bit(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_char(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_LONGVARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_TIMESTAMP
+            | SQLConvert.SQL_CVT_LONGVARBINARY
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WLONGVARCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+            | SQLConvert.SQL_CVT_GUID
+        )
+
+    @property
+    def expected_sql_convert_date(self) -> SQLConvert:
+        return SQLConvert(0)
+
+    @property
+    def expected_sql_convert_decimal(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_double(self) -> SQLConvert:
+        return SQLConvert(0)
+
+    @property
+    def expected_sql_convert_float(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_functions(self) -> SQLConvertFunctions:
+        return SQLConvertFunctions.SQL_FN_CVT_CONVERT | SQLConvertFunctions.SQL_FN_CVT_CAST
+
+    @property
+    def expected_sql_convert_guid(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+            | SQLConvert.SQL_CVT_GUID
+        )
+
+    @property
+    def expected_sql_convert_integer(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_interval_day_time(self) -> SQLConvert:
+        return SQLConvert(0)
+
+    @property
+    def expected_sql_convert_interval_year_month(self) -> SQLConvert:
+        return SQLConvert(0)
+
+    @property
+    def expected_sql_convert_longvarbinary(self) -> SQLConvert:
+        return SQLConvert.SQL_CVT_BINARY | SQLConvert.SQL_CVT_VARBINARY | SQLConvert.SQL_CVT_LONGVARBINARY
+
+    @property
+    def expected_sql_convert_longvarchar(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_LONGVARCHAR
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WLONGVARCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_numeric(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_real(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_smallint(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_time(self) -> SQLConvert:
+        return SQLConvert(0)
+
+    @property
+    def expected_sql_convert_timestamp(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_TIMESTAMP
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_tinyint(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_varbinary(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_LONGVARBINARY
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_varchar(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_LONGVARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_TIMESTAMP
+            | SQLConvert.SQL_CVT_LONGVARBINARY
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WLONGVARCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+            | SQLConvert.SQL_CVT_GUID
+        )
+
+    @property
+    def expected_sql_convert_wchar(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_LONGVARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_TIMESTAMP
+            | SQLConvert.SQL_CVT_LONGVARBINARY
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WLONGVARCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+            | SQLConvert.SQL_CVT_GUID
+        )
+
+    @property
+    def expected_sql_convert_wlongvarchar(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_LONGVARCHAR
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WLONGVARCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+        )
+
+    @property
+    def expected_sql_convert_wvarchar(self) -> SQLConvert:
+        return (
+            SQLConvert.SQL_CVT_CHAR
+            | SQLConvert.SQL_CVT_NUMERIC
+            | SQLConvert.SQL_CVT_DECIMAL
+            | SQLConvert.SQL_CVT_INTEGER
+            | SQLConvert.SQL_CVT_SMALLINT
+            | SQLConvert.SQL_CVT_FLOAT
+            | SQLConvert.SQL_CVT_REAL
+            | SQLConvert.SQL_CVT_VARCHAR
+            | SQLConvert.SQL_CVT_LONGVARCHAR
+            | SQLConvert.SQL_CVT_BINARY
+            | SQLConvert.SQL_CVT_VARBINARY
+            | SQLConvert.SQL_CVT_BIT
+            | SQLConvert.SQL_CVT_TINYINT
+            | SQLConvert.SQL_CVT_BIGINT
+            | SQLConvert.SQL_CVT_TIMESTAMP
+            | SQLConvert.SQL_CVT_LONGVARBINARY
+            | SQLConvert.SQL_CVT_WCHAR
+            | SQLConvert.SQL_CVT_WLONGVARCHAR
+            | SQLConvert.SQL_CVT_WVARCHAR
+            | SQLConvert.SQL_CVT_GUID
+        )
+
+    @property
+    def expected_sql_create_assertion(self) -> SQLCreateAssertion:
+        return SQLCreateAssertion(0)
+
+    @property
+    def expected_sql_correlation_name(self) -> SQLCorrelationName:
+        return SQLCorrelationName.SQL_CN_ANY
+
+    @property
+    def expected_sql_create_character_set(self) -> SQLCreateCharacterSet:
+        return SQLCreateCharacterSet(0)
+
+    @property
+    def expected_sql_create_collation(self) -> SQLCreateCollation:
+        return SQLCreateCollation(0)
+
+    @property
+    def expected_sql_create_domain(self) -> SQLCreateDomain:
+        return SQLCreateDomain(0)
+
+    @property
+    def expected_sql_create_schema(self) -> SQLCreateSchema:
+        return SQLCreateSchema.SQL_CS_CREATE_SCHEMA | SQLCreateSchema.SQL_CS_AUTHORIZATION
+
+    @property
+    def expected_sql_create_table(self) -> SQLCreateTable:
+        return SQLCreateTable.SQL_CT_CREATE_TABLE
+
+    @property
+    def expected_sql_create_translation(self) -> SQLCreateTranslation:
+        return SQLCreateTranslation(0)
+
+    @property
+    def expected_sql_create_view(self) -> SQLCreateView:
+        return SQLCreateView.SQL_CV_CREATE_VIEW | SQLCreateView.SQL_CV_CHECK_OPTION
+
+    @property
+    def expected_sql_cursor_commit_behavior(self) -> SQLCursorCommitBehavior:
+        return SQLCursorCommitBehavior.SQL_CB_CLOSE
+
+    @property
+    def expected_sql_cursor_rollback_behavior(self) -> SQLCursorRollbackBehavior:
+        return SQLCursorRollbackBehavior.SQL_CB_CLOSE
+
+    @property
+    def expected_sql_cursor_sensitivity(self) -> SQLCursorSensitivity:
+        return SQLCursorSensitivity.SQL_SENSITIVE
+
+    @property
+    def expected_sql_data_source_name(self) -> str:
+        return ""
+
+    @property
+    def expected_sql_data_source_read_only(self) -> Literal["Y", "N"]:
+        return "N"
+
+    @property
+    def expected_sql_database_name(self) -> str:
+        return "master"
+
+    @property
+    def expected_sql_datetime_literals(self) -> SQLDatetimeLiterals:
+        return SQLDatetimeLiterals(0)
+
+    @property
+    def expected_sql_dbms_name(self) -> str:
+        return "Microsoft SQL Server"
+
+    @property
+    def expected_sql_dbms_ver(self) -> str:
+        return "17.00.5075"
+
+    @property
+    def expected_sql_ddl_index(self) -> SQLDdlIndex:
+        return SQLDdlIndex.SQL_DI_CREATE_INDEX | SQLDdlIndex.SQL_DI_DROP_INDEX
+
+    @property
+    def expected_sql_default_txn_isolation(self) -> SQLTxnIsolationOption:
+        return SQLTxnIsolationOption.SQL_TXN_READ_COMMITTED
+
+    @property
+    def expected_sql_driver_aware_pooling_supported(self) -> SQLDriverAwarePoolingSupported:
+        return SQLDriverAwarePoolingSupported.SQL_DRIVER_AWARE_POOLING_CAPABLE
 
 
 class SQLTablesWTest(BaseSQLTablesWTest):
