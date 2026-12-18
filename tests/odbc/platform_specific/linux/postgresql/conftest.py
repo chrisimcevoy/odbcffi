@@ -14,7 +14,7 @@ def suffix() -> str | None:
 def connection_string(driver: str, suffix: str | None) -> str:
     host = os.environ.get("POSTGRESQL_HOST", "127.0.0.1")
 
-    conn_str = f"DRIVER={{{driver}}};PORT=5432;SERVER={host};UID=sa;PWD=Password123;"
+    conn_str = f"DRIVER={{{driver}}};PORT=5432;SERVER={host};UID=sa;PWD=Password123;DATABASE=postgres;"
 
     if suffix:
         conn_str += suffix

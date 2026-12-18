@@ -154,6 +154,7 @@ class ConnectionInfo:
                 username="sa",
                 password="Password123",  # noqa: S106
                 suffix=(
+                    "DATABASE=postgres;"
                     # Tell PostgreSQL to show system tables. Useful for the SQLTables test, so we have a non-empty
                     # result set.
                     # https://odbc.postgresql.org/docs/configuration/
