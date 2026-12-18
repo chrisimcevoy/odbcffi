@@ -1,4 +1,4 @@
-FROM ghcr.io/astral-sh/uv:0.13-trixie@sha256:8b8e5a63bc794842dd0389fe6590eeb0f263d292d6c0b7e502212b6c0fde9380
+FROM ghcr.io/astral-sh/uv:0.14-trixie@sha256:332faf2b03b9a6792bad9acdff489884ea2f02b83088b02789461e5e69878987
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
